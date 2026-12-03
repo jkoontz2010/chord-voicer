@@ -3427,7 +3427,7 @@ function teachInit(){
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY='chordVoicer.drill',DLO=53,DHI=77;
-const DR={open:false,kind:'major',order:'fifths',dir:'up',show:false,done:{},cur:'0',quals:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
+const DR={open:false,kind:'major',order:'fifths',dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
 try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
 if(!DRILLS[DR.kind])DR.kind='major';
 if(!['fifths','chrom','shuf'].includes(DR.order))DR.order='fifths';
@@ -3448,7 +3448,7 @@ function drillSet(k){
   drillQuiet();
   const list=dList();
   DR.cur=list.includes(String(k))?String(k):list[0];
-  DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();
+  DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();DR.rearm=false;
   DR.latch.forEach(m=>DR.held.delete(m));DR.latch.clear();
   drillSave();drillRender();
   drillMsg(DR.item.chord?'Listening. Hold all three notes of '+DR.item.label+' together. Any octave, any inversion.':'Listening. Start on '+DR.item.names[0]+', any octave.');
@@ -3475,8 +3475,8 @@ function drillRender(){
   if(it.fing)f.innerHTML=it.chord?'Fingers in root position, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'.'
     :'Fingers going up, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'. Coming down is the same in reverse.';
   $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=dDone(k);return '<button type="button" class="chip'+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'</button>';}).join('');
-  $('dHelp').textContent=it.chord?'Hold the three notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. Finishing starts a three second countdown to the next chord. Only a clean pass gets a tick; anything else comes round again. Start over cancels the countdown.'
-    :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. Finishing a drill starts a three second countdown to the next one, so your hands can stay on the piano. Only a clean pass gets a tick; anything else comes round again. Start over cancels the countdown.';
+  $('dHelp').textContent=it.chord?'Hold the three notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass gets a tick and a two second countdown to the next chord. If you finish with slips you stay on it and play it again until it is clean. Start over cancels the countdown; Next skips ahead.'
+    :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass gets a tick and a two second countdown to the next one, so your hands can stay on the piano. If you finish with slips you stay on it and play it again until it is clean. Start over cancels the countdown; Next skips ahead.';
   drillSlots();
 }
 function drillDot(m,on){const d=$('dKb').querySelector('.tdot[data-d="'+dFold(m)+'"]');if(d)d.classList.toggle('on',on);}
@@ -3487,6 +3487,10 @@ function drillNote(midi,on){
   const it=DR.item,flat={flats:it.chord?it.names.some(x=>x.includes('♭')):it.tonic!==0&&makeKey(it.tonic,'major').flats};
   const slipsText=n=>n+' slip'+(n>1?'s':'');
   let r;
+  if(DR.rearm){
+    if(!on||(it.chord&&DR.held.size>1))return;   /* a chord retry starts once every key has come up */
+    DR.rearm=false;DR.st=drillStart();
+  }
   if(it.chord){
     r=drillChordFeed(it,DR.st,Array.from(DR.held),on?midi:null);
     if(r.type==='ignore'){if(!DR.st.done)drillSlots();return;}
@@ -3510,17 +3514,19 @@ function drillNote(midi,on){
       drillCount('Correct. That was '+it.label+how+'.'+(all?' That is all '+list.length+'.':''),'good');
       return;
     }
-    drillSlots();
-    drillCount((it.chord?'That is '+it.label+how+', after ':'You got through '+it.label+' with ')+slipsText(r.slips)+'. It stays unticked and will come round again.','bad');
+    /* finished, but not clean: stay here until it is. The next attempt starts from nothing. */
+    drillSlots();DR.rearm=true;
+    DR.latch.forEach(m=>{DR.held.delete(m);drillDot(m,false);});DR.latch.clear();
+    drillMsg((it.chord?'That is '+it.label+how+', after ':'You got through '+it.label+' with ')+slipsText(r.slips)+'. '+(it.chord?'Let go and play it again clean to move on.':'Play it again clean to move on.'),'bad');
     return;
   }
   drillSlots();
 }
-/* a finished drill moves on by itself; the countdown says when, and Start over or picking another one cancels it */
+/* a clean pass moves on by itself; the countdown says when, and Start over or picking another one cancels it */
 function drillCount(text,cls){
   clearTimeout(DR.wait);
   const next=drillNext(dList(),DR.cur,dDone,DR.order==='shuf'),name=drillItem(DR.kind,next,DR.dir).label;
-  let n=3;
+  let n=2;
   const tick=()=>{
     if(n<=0){DR.wait=null;drillSet(next);return;}
     drillMsg(text,cls);
@@ -3551,7 +3557,7 @@ function drillInit(){
   $('dMidi').onclick=connectMidi;
   $('dKind').innerHTML=Object.keys(DRILLS).map(k=>'<option value="'+k+'">'+DRILLS[k].name+'</option>').join('');$('dKind').value=DR.kind;
   $('dOrder').value=DR.order;$('dDir').value=DR.dir;
-  $('dKind').onchange=e=>{DR.kind=e.target.value;drillSet(DR.item?DR.item.tonic:0);};
+  $('dKind').onchange=e=>{const t=String(DR.item?DR.item.tonic:0);DR.kind=e.target.value;drillSet(dList().find(x=>x.split(':')[0]===t));};
   $('dOrder').onchange=e=>{DR.order=e.target.value;drillSave();drillRender();};
   $('dDir').onchange=e=>{DR.dir=e.target.value;drillSet(DR.cur);};
   $('dQuals').onclick=e=>{
