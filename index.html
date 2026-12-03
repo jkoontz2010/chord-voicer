@@ -217,6 +217,23 @@ h2.tview{font-size:1.5rem}
 .tsecp{max-width:70ch;font-size:.95rem;margin-bottom:2px}
 .tthink{max-width:60ch;margin-bottom:12px}
 .tsn{font:500 7px var(--mono);fill:var(--muted)}
+
+/* drills */
+#drillView{max-width:900px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px}
+.dname{font:700 clamp(2.2rem,9vw,3.4rem)/1 var(--display);letter-spacing:-.02em}
+.dslots{display:flex;flex-wrap:wrap;gap:6px}
+.dslot{min-width:40px;height:40px;padding:0 6px;border:1.5px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;font:500 .95rem var(--mono);color:var(--muted)}
+.dslot.cur{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.dslot.ok{background:var(--rh);border-color:var(--rh);color:#fff}
+.dslot.ok.miss{background:var(--warn);border-color:var(--warn)}
+.dslot.cur.miss{border-color:var(--warn);color:var(--warn)}
+.dturn{flex-basis:100%;height:0}
+.dmsg{font:600 1.05rem/1.35 var(--body);min-height:2.7em}
+.dmsg.good{color:var(--rh)}
+.dmsg.bad{color:var(--warn)}
+#dKeys .chip{min-width:44px;min-height:34px}
+#dKeys .chip.done{background:var(--rh);border-color:var(--rh);color:#fff}
+#dKeys .chip[aria-current="true"]{outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -232,6 +249,7 @@ h2.tview{font-size:1.5rem}
         <button type="button" id="inScore" aria-pressed="false">Score</button>
       </div>
       <button class="btn" id="teachBtn" type="button">Teaching mode</button>
+      <button class="btn" id="drillBtn" type="button">Drills</button>
       <button class="btn primary" id="midiBtn" type="button">Connect MIDI piano</button>
     </div>
   </header>
@@ -495,6 +513,51 @@ h2.tview{font-size:1.5rem}
   </section>
   <div class="swatches"><span><i class="sw" style="background:var(--lh)"></i>Left hand</span><span><i class="sw" style="background:var(--rh)"></i>Right hand</span><span><i class="sw" style="background:var(--mel)"></i>Melody</span><span><i class="sw" style="background:var(--accent);border-radius:50%"></i>What you are playing</span></div>
   <p class="small">Nothing here is graded. Tap the keys of the picture (on a phone it slides sideways), or play your MIDI piano, and the dots show where your hands are. On the sheet, tap a bar to hear it and see it on the keys. Arrow keys move between steps and the space bar plays the chord.</p>
+</div>
+
+<div id="drillView" hidden>
+  <div class="row spread">
+    <div>
+      <h2 class="tview">Drills</h2>
+      <p class="small">The page names something to play, listens to your piano, and tells you whether that was it.</p>
+    </div>
+    <div class="row">
+      <button class="btn" id="dMidi" type="button">Connect MIDI piano</button>
+      <button class="btn primary" id="dClose" type="button">Back to editing</button>
+    </div>
+  </div>
+  <p class="status" id="dMidiStatus"><span class="dot" id="dMidiDot"></span><span id="dMidiText">MIDI not connected. You can also tap the keys below or type A–L on a computer keyboard.</span></p>
+  <section class="panel" aria-label="Drill settings">
+    <div class="row">
+      <label class="field">Drill <select id="dKind"></select></label>
+      <label class="field">Order <select id="dOrder"><option value="fifths">Circle of fifths</option><option value="chrom">Up by half steps</option><option value="shuf">Shuffled</option></select></label>
+      <label class="field">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
+      <label class="field">Sound <select id="dInstSel"></select></label>
+    </div>
+    <p class="small" id="dInstStatus" hidden></p>
+  </section>
+  <section class="panel" aria-label="Drill">
+    <div class="row spread">
+      <div>
+        <p class="small" id="dAsk">Play this scale</p>
+        <div class="dname" id="dName"></div>
+      </div>
+      <span class="badge" id="dProg"></span>
+    </div>
+    <div class="dslots" id="dSlots" aria-label="Notes of the scale as you play them"></div>
+    <p class="dmsg" id="dMsg" role="status" aria-live="polite"></p>
+    <div class="row">
+      <button class="btn" id="dHear" type="button">Hear it</button>
+      <button class="btn" id="dShow" type="button" aria-pressed="false">Show the notes</button>
+      <button class="btn" id="dAgain" type="button">Start over</button>
+      <button class="btn primary" id="dNext" type="button">Next →</button>
+    </div>
+    <div class="tkbwrap" id="dKb"></div>
+    <p class="small" id="dFing" hidden></p>
+    <div class="row" id="dKeys" role="group" aria-label="Pick one"></div>
+    <div class="row"><button class="chip" id="dReset" type="button">Clear the ticks</button></div>
+  </section>
+  <p class="small">Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass ticks it off and moves on by itself, so your hands can stay on the piano.</p>
 </div>
 
 <script id="engine">
@@ -1795,7 +1858,53 @@ function teachSteps(o){
   }
   return steps;
 }
-if(typeof module!=='undefined')module.exports={metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+/* ---------- drills: the page names something to play, listens, and says whether that was it ----------
+   A drill kind is a pattern of half steps above a starting note. Adding a kind here is enough for it to show up in the Drills view. */
+const SCALE_FING_MAJ={0:['12312345','54321321'],7:['12312345','54321321'],2:['12312345','54321321'],9:['12312345','54321321'],4:['12312345','54321321'],
+  11:['12312345','43214321'],5:['12341234','54321321'],10:['21231234','32143213'],3:['31234123','32143213'],8:['34123123','32143213'],1:['23123412','32143213'],6:['23412312','43213214']};
+const DRILLS={
+  major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],letters:true,label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ}
+};
+const DRILL_ORDERS={fifths:[0,7,2,9,4,11,6,1,8,3,10,5],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
+const ORDINALS=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
+/* one letter per scale step, so F sharp major gets its E sharp */
+function drillSpell(kind,tonic){
+  const d=DRILLS[kind],name=d.tonicName(tonic),L=LETTERS.indexOf(name[0]);
+  return d.steps.map((st,i)=>{
+    const pc=mod(tonic+st,12);
+    if(!d.letters)return pcName(pc,makeKey(tonic,'major'));
+    const letter=LETTERS[(L+i)%7],acc=mod(pc-LETTER_PC[letter]+6,12)-6;
+    return letter+(acc===1?'♯':acc===-1?'♭':acc===2?'𝄪':acc===-2?'𝄫':'');
+  });
+}
+function drillItem(kind,tonic,dir){
+  const d=DRILLS[kind],up=d.steps,names=drillSpell(kind,tonic),back=dir==='updown';
+  const idx=up.map((_,i)=>i).concat(back?up.map((_,i)=>i).slice(0,-1).reverse():[]);
+  return {id:kind+':'+dir+':'+tonic,kind,tonic,dir,label:d.label(tonic),noun:d.noun,offs:idx.map(i=>up[i]),names:idx.map(i=>names[i]),deg:idx,turn:back?up.length:0,fing:d.fing?d.fing[tonic]:null};
+}
+function drillStart(){return {i:0,slips:0,last:null,miss:{},done:false};}
+/* one played note in, one verdict out. Any octave counts; the same note again (the other hand, or a repeated top note) is let through. */
+function drillFeed(item,st,midi){
+  if(st.done)return {type:'ignore'};
+  const pc=mod(midi,12),want=mod(item.tonic+item.offs[st.i],12);
+  if(pc===want){
+    st.i++;st.last=pc;
+    if(st.i>=item.offs.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips};}
+    return {type:'ok',i:st.i-1};
+  }
+  if(st.last!=null&&pc===st.last)return {type:'ignore'};
+  if(st.i>0&&pc===mod(item.tonic,12)){st.i=1;st.slips=0;st.miss={};st.last=pc;return {type:'restart'};}
+  st.slips++;st.miss[st.i]=(st.miss[st.i]||0)+1;
+  return {type:'slip',i:st.i,pc,want};
+}
+function drillNext(order,cur,done){
+  const list=DRILL_ORDERS[order]||DRILL_ORDERS.fifths,open=list.filter(t=>!done(t)&&t!==cur);
+  if(order==='shuf'){const pool=open.length?open:list.filter(t=>t!==cur);return pool[Math.floor(Math.random()*pool.length)];}
+  const at=list.indexOf(cur);
+  for(let k=1;k<=list.length;k++){const t=list[(at+k)%list.length];if(!done(t))return t;}
+  return list[(at+1)%list.length];
+}
+if(typeof module!=='undefined')module.exports={DRILLS,DRILL_ORDERS,drillSpell,drillItem,drillStart,drillFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -1854,7 +1963,7 @@ const SAMPLED={
   organ:{name:'Church organ, FluidR3',url:GLEITZ+'FluidR3_GM/church_organ-mp3.js',gain:1.1}
 };
 const BANK={};
-function instStatus(t,warn){['instStatus','tInstStatus'].forEach(id=>{const el=$(id);el.textContent=t||'';el.hidden=!t;el.classList.toggle('warn',!!warn);});}
+function instStatus(t,warn){['instStatus','tInstStatus','dInstStatus'].forEach(id=>{const el=$(id);el.textContent=t||'';el.hidden=!t;el.classList.toggle('warn',!!warn);});}
 async function cachedFetch(url){
   let cache=null;
   try{   /* the cache is a bonus: if the browser stalls or refuses it, carry on without */
@@ -2039,6 +2148,7 @@ function cleanUp(){
 function dropDemo(){S.demo=false;if(S.song){S.song=null;songUi();}if(S.demoKey){S.demoKey=false;S.keySel='auto';$('keySel').value='auto';}}
 /* note capture */
 function noteOn(midi,vel,src){
+  if(DR.open){lightKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);drillNote(midi,true);return;}   /* drills listen, they never record */
   if(TM.open&&!TM.rec){lightKey(midi,true);teachKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);return;}   /* teaching mode only records while its Record button is on */
   if(S.demo){S.notes=[];dropDemo();S.pins={};}
   lightKey(midi,true);
@@ -2052,6 +2162,7 @@ function noteOn(midi,vel,src){
   schedule();
 }
 function noteOff(midi){
+  if(DR.open){lightKey(midi,false);drillNote(midi,false);return;}
   if(TM.open&&!TM.rec){lightKey(midi,false);teachKey(midi,false);return;}
   lightKey(midi,false);
   const n=S.held.get(midi);
@@ -2356,12 +2467,15 @@ function setMidi(text,state){
   $('midiText').textContent=text;
   $('midiStatus').classList.toggle('warn',state==='warn');
   $('midiDot').classList.toggle('live',state==='live');
+  $('dMidiText').textContent=text.replace(' Play your melody.','');
+  $('dMidiStatus').classList.toggle('warn',state==='warn');
+  $('dMidiDot').classList.toggle('live',state==='live');
 }
 function hookInputs(){
   const names=[];
   midiAccess.inputs.forEach(inp=>{inp.onmidimessage=onMidi;if(inp.state!=='disconnected')names.push(inp.name||'MIDI device');});
-  if(names.length){setMidi('Listening to '+names.join(', ')+'. Play your melody.','live');$('midiBtn').textContent='MIDI connected';}
-  else{setMidi('MIDI is on, but no piano was found. Plug it in and it will show up here.','warn');$('midiBtn').textContent='Connect MIDI piano';}
+  if(names.length){setMidi('Listening to '+names.join(', ')+'. Play your melody.','live');$('midiBtn').textContent=$('dMidi').textContent='MIDI connected';}
+  else{setMidi('MIDI is on, but no piano was found. Plug it in and it will show up here.','warn');$('midiBtn').textContent=$('dMidi').textContent='Connect MIDI piano';}
 }
 function onMidi(e){
   const d=e.data;if(!d||d.length<3)return;
@@ -3162,6 +3276,7 @@ function teachOpen(on){
   if(TM.rec){TM.rec=false;update();}
   if(on&&stale)update();
   TM.open=on;tHeld.clear();
+  if(on&&DR.open){DR.open=false;drillQuiet();$('drillView').hidden=true;}
   $('teachView').hidden=!on;$('playView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
   if(on)teachBuild(false);else if(lastScore)renderScore(lastScore[0],lastScore[1]);
 }
@@ -3263,6 +3378,113 @@ function teachInit(){
   });
 }
 
+/* ---------- drills: name it, listen, confirm ---------- */
+const DKEY='chordVoicer.drill',DLO=53,DHI=77;
+const DR={open:false,kind:'major',order:'fifths',dir:'up',show:false,done:{},tonic:0,item:null,st:null,rearm:false,wait:null,hear:[],held:new Set()};
+try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s)['kind','order','dir','show','done','tonic'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});}catch(e){}
+if(!DRILLS[DR.kind])DR.kind='major';
+if(!['fifths','chrom','shuf'].includes(DR.order))DR.order='fifths';
+if(DR.dir!=='updown')DR.dir='up';
+if(typeof DR.done!=='object'||!DR.done)DR.done={};
+DR.tonic=mod(Math.round(+DR.tonic)||0,12);
+function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,tonic:DR.tonic}));}catch(e){}}
+const dId=t=>DR.kind+':'+DR.dir+':'+t;
+const dDone=t=>!!DR.done[dId(t)];
+const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
+function dFold(m){if(m>=DLO&&m<=DHI)return m;let x=m;while(x<DLO)x+=12;while(x>DHI)x-=12;return x;}
+function drillQuiet(){clearTimeout(DR.wait);DR.wait=null;DR.hear.forEach(clearTimeout);DR.hear=[];}
+function drillMsg(t,cls){const el=$('dMsg');el.textContent=t;el.className='dmsg'+(cls?' '+cls:'');}
+function drillSet(t){
+  drillQuiet();
+  DR.tonic=mod(t,12);DR.item=drillItem(DR.kind,DR.tonic,DR.dir);DR.st=drillStart();DR.rearm=false;
+  drillSave();drillRender();
+  drillMsg('Listening. Start on '+DR.item.names[0]+', any octave.');
+}
+function drillSlots(){
+  const it=DR.item,st=DR.st;
+  $('dSlots').innerHTML=it.names.map((nm,i)=>{
+    const ok=i<st.i,cur=i===st.i&&!st.done,miss=st.miss[i];
+    return (it.turn&&i===it.turn?'<span class="dturn"></span>':'')+'<span class="dslot'+(ok?' ok':'')+(cur?' cur':'')+(miss?' miss':'')+'">'+(ok||DR.show?esc(nm):i===0?esc(nm):'·')+'</span>';
+  }).join('');
+}
+function drillRender(){
+  const it=DR.item,d=DRILLS[DR.kind],list=DRILL_ORDERS.fifths,n=list.filter(dDone).length;
+  $('dAsk').textContent='Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
+  $('dName').textContent=it.label;
+  $('dProg').textContent=n+' of 12 clean';
+  $('dShow').setAttribute('aria-pressed',String(DR.show));$('dShow').textContent=DR.show?'Hide the notes':'Show the notes';
+  const base=dBase(it.tonic),v={T:null,lh:[],rh:DR.show?d.steps.map(s=>base+s):[]};
+  $('dKb').innerHTML=tKbSvg(v,DLO,DHI,true,false);
+  DR.held.forEach(m=>drillDot(m,true));
+  const f=$('dFing');f.hidden=!(DR.show&&it.fing);
+  if(it.fing)f.innerHTML='Fingers going up, 1 is the thumb. Right hand <span class="mono">'+it.fing[0].split('').join(' ')+'</span> · left hand <span class="mono">'+it.fing[1].split('').join(' ')+'</span>. Coming down is the same in reverse.';
+  $('dKeys').innerHTML=(DRILL_ORDERS[DR.order]||list).map(t=>'<button type="button" class="chip'+(dDone(t)?' done':'')+'" data-t="'+t+'"'+(t===it.tonic?' aria-current="true"':'')+' aria-label="'+esc(d.label(t))+(dDone(t)?', done':'')+'">'+esc(d.tonicName(t))+(dDone(t)?' ✓':'')+'</button>').join('');
+  drillSlots();
+}
+function drillDot(m,on){const d=$('dKb').querySelector('.tdot[data-d="'+dFold(m)+'"]');if(d)d.classList.toggle('on',on);}
+function drillNote(midi,on){
+  if(on)DR.held.add(midi);else DR.held.delete(midi);
+  drillDot(midi,on);
+  if(!on||!DR.item)return;
+  if(DR.rearm){DR.st=drillStart();DR.rearm=false;}
+  const it=DR.item,r=drillFeed(it,DR.st,midi),key={flats:it.tonic!==0&&makeKey(it.tonic,'major').flats};
+  if(r.type==='ignore')return;
+  if(r.type==='ok')drillMsg(DR.st.slips?'Keep going. '+DR.st.slips+' slip'+(DR.st.slips>1?'s':'')+' so far.':'Good. Keep going.');
+  else if(r.type==='restart')drillMsg('Back on '+it.names[0]+'. Fresh attempt.');
+  else if(r.type==='slip')drillMsg('That was '+pcName(r.pc,key)+'. The '+ORDINALS[it.deg[r.i]]+' note'+(it.turn&&r.i>=it.turn?' on the way down':'')+' is '+it.names[r.i]+'.','bad');
+  else if(r.type==='done'){
+    if(r.clean){
+      DR.done[it.id]=1;drillSave();
+      const all=DRILL_ORDERS.fifths.every(dDone);
+      drillMsg('Correct. That was '+it.label+', every note in order.'+(all?' That is all twelve.':''),'good');
+      drillRender();
+      DR.wait=setTimeout(()=>{DR.wait=null;drillSet(drillNext(DR.order,DR.tonic,dDone));},2000);
+      return;
+    }
+    DR.rearm=true;
+    drillMsg('You got through '+it.label+' with '+r.slips+' slip'+(r.slips>1?'s':'')+'. Play it again for a clean pass.','bad');
+  }
+  drillSlots();
+}
+function drillHear(){
+  audio();DR.hear.forEach(clearTimeout);DR.hear=[];
+  const it=DR.item,base=dBase(it.tonic);
+  it.offs.forEach((o,i)=>{
+    tone(base+o,i*.3,.55,.6);
+    DR.hear.push(setTimeout(()=>drillDot(base+o,true),i*300),setTimeout(()=>drillDot(base+o,false),i*300+260));
+  });
+}
+function drillOpen(on){
+  stopAll();teachStop();drillQuiet();
+  if(on&&TM.open)teachOpen(false);
+  DR.open=on;DR.held.clear();
+  $('drillView').hidden=!on;$('playView').hidden=true;$('teachView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
+  if(on)drillSet(DR.tonic);else if(lastScore)renderScore(lastScore[0],lastScore[1]);
+}
+function drillInit(){
+  $('drillBtn').onclick=()=>drillOpen(true);
+  $('dClose').onclick=()=>drillOpen(false);
+  $('dMidi').onclick=connectMidi;
+  $('dKind').innerHTML=Object.keys(DRILLS).map(k=>'<option value="'+k+'">'+DRILLS[k].name+'</option>').join('');$('dKind').value=DR.kind;
+  $('dOrder').value=DR.order;$('dDir').value=DR.dir;
+  $('dKind').onchange=e=>{DR.kind=e.target.value;drillSet(DR.tonic);};
+  $('dOrder').onchange=e=>{DR.order=e.target.value;drillSave();drillRender();};
+  $('dDir').onchange=e=>{DR.dir=e.target.value;drillSet(DR.tonic);};
+  $('dShow').onclick=()=>{DR.show=!DR.show;drillSave();drillRender();};
+  $('dHear').onclick=drillHear;
+  $('dAgain').onclick=()=>drillSet(DR.tonic);
+  $('dNext').onclick=()=>drillSet(drillNext(DR.order,DR.tonic,dDone));
+  $('dKeys').onclick=e=>{const b=e.target.closest('[data-t]');if(b)drillSet(+b.dataset.t);};
+  $('dReset').onclick=()=>{Object.keys(DR.done).forEach(k=>{if(k.startsWith(DR.kind+':'+DR.dir+':'))delete DR.done[k];});drillSave();drillRender();};
+  const kb=$('dKb'),dp=new Map();
+  kb.addEventListener('pointerdown',e=>{
+    const m=e.target&&e.target.dataset&&e.target.dataset.m;if(m==null)return;
+    e.preventDefault();audio();dp.set(e.pointerId,+m);tone(+m,0,1.4,.7);drillNote(+m,true);
+  });
+  const up=e=>{if(dp.has(e.pointerId)){drillNote(dp.get(e.pointerId),false);dp.delete(e.pointerId);}};
+  ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,up));
+}
+
 /* wiring */
 function init(){
   const ks=$('keySel');
@@ -3277,11 +3499,11 @@ function init(){
   const instOpts='<optgroup label="Sampled instruments (download on first use)">'+Object.keys(SAMPLED).map(k=>'<option value="'+k+'">'+SAMPLED[k].name+'</option>').join('')+'</optgroup>'+
     '<optgroup label="Built in, no download">'+Object.keys(INSTRUMENTS).map(k=>'<option value="'+k+'">'+INSTRUMENTS[k]+'</option>').join('')+'</optgroup>';
   if(!INSTRUMENTS[S.inst]&&!SAMPLED[S.inst])S.inst='salamander';
-  ['instSel','tInstSel'].forEach(id=>{
+  ['instSel','tInstSel','dInstSel'].forEach(id=>{
     $(id).innerHTML=instOpts;$(id).value=S.inst;
     $(id).onchange=e=>{
       S.inst=e.target.value;save();stopAll();instStatus('');
-      ['instSel','tInstSel'].forEach(o=>{$(o).value=S.inst;});
+      ['instSel','tInstSel','dInstSel'].forEach(o=>{$(o).value=S.inst;});
       const demo=()=>{if(S.inst===e.target.value)[60,64,67,72].forEach((m,i)=>tone(m,i*.16,1.6,.65));};
       if(SAMPLED[S.inst]){audio();const p=loadBank(S.inst);if(p)p.then(demo);else demo();}else demo();
     };
@@ -3363,7 +3585,7 @@ function init(){
     if(p&&CR){const [,i,j]=p.dataset.play.split(':');audio();playVoicing(CR.segs[+i].voicings[+j]);}
   };
   $('claudeBtn').onclick=askClaude;
-  teachInit();
+  teachInit();drillInit();
   document.addEventListener('keydown',e=>{
     if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
     const tag=(e.target.tagName||'').toLowerCase();
