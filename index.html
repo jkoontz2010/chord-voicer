@@ -229,6 +229,8 @@ h2.tview{font-size:1.5rem}
 .dslot.cur.miss{border-color:var(--warn);color:var(--warn)}
 .dturn{flex-basis:100%;height:0}
 .dmsg{font:600 1.05rem/1.35 var(--body);min-height:2.7em}
+.dmsg{min-height:0}
+.dcount{font:700 1.5rem/1.2 var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
 .dmsg.good{color:var(--rh)}
 .dmsg.bad{color:var(--warn)}
 #dKeys .chip{min-width:44px;min-height:34px}
@@ -546,6 +548,7 @@ h2.tview{font-size:1.5rem}
     </div>
     <div class="dslots" id="dSlots" aria-label="Notes of the scale as you play them"></div>
     <p class="dmsg" id="dMsg" role="status" aria-live="polite"></p>
+    <p class="dcount" id="dCount" hidden></p>
     <div class="row">
       <button class="btn" id="dHear" type="button">Hear it</button>
       <button class="btn" id="dShow" type="button" aria-pressed="false">Show the notes</button>
@@ -557,7 +560,7 @@ h2.tview{font-size:1.5rem}
     <div class="row" id="dKeys" role="group" aria-label="Pick one"></div>
     <div class="row"><button class="chip" id="dReset" type="button">Clear the ticks</button></div>
   </section>
-  <p class="small">Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass ticks it off and moves on by itself, so your hands can stay on the piano.</p>
+  <p class="small">Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. Finishing a drill starts a three second countdown to the next one, so your hands can stay on the piano. Only a clean pass gets a tick; anything else comes round again. Start over cancels the countdown.</p>
 </div>
 
 <script id="engine">
@@ -3392,7 +3395,7 @@ const dId=t=>DR.kind+':'+DR.dir+':'+t;
 const dDone=t=>!!DR.done[dId(t)];
 const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
 function dFold(m){if(m>=DLO&&m<=DHI)return m;let x=m;while(x<DLO)x+=12;while(x>DHI)x-=12;return x;}
-function drillQuiet(){clearTimeout(DR.wait);DR.wait=null;DR.hear.forEach(clearTimeout);DR.hear=[];}
+function drillQuiet(){clearTimeout(DR.wait);DR.wait=null;$('dCount').hidden=true;DR.hear.forEach(clearTimeout);DR.hear=[];}
 function drillMsg(t,cls){const el=$('dMsg');el.textContent=t;el.className='dmsg'+(cls?' '+cls:'');}
 function drillSet(t){
   drillQuiet();
@@ -3438,13 +3441,27 @@ function drillNote(midi,on){
       const all=DRILL_ORDERS.fifths.every(dDone);
       drillMsg('Correct. That was '+it.label+', every note in order.'+(all?' That is all twelve.':''),'good');
       drillRender();
-      DR.wait=setTimeout(()=>{DR.wait=null;drillSet(drillNext(DR.order,DR.tonic,dDone));},2000);
+      drillCount('Correct. That was '+it.label+', every note in order.'+(all?' That is all twelve.':''),'good');
       return;
     }
-    DR.rearm=true;
-    drillMsg('You got through '+it.label+' with '+r.slips+' slip'+(r.slips>1?'s':'')+'. Play it again for a clean pass.','bad');
+    drillSlots();
+    drillCount('You got through '+it.label+' with '+r.slips+' slip'+(r.slips>1?'s':'')+'. It stays unticked and will come round again.','bad');
+    return;
   }
   drillSlots();
+}
+/* a finished drill moves on by itself; the countdown says when, and Start over or picking a key cancels it */
+function drillCount(text,cls){
+  clearTimeout(DR.wait);
+  const next=drillNext(DR.order,DR.tonic,dDone),name=DRILLS[DR.kind].label(next);
+  let n=3;
+  const tick=()=>{
+    if(n<=0){DR.wait=null;drillSet(next);return;}
+    drillMsg(text,cls);
+    $('dCount').hidden=false;$('dCount').textContent='Next: '+name+' in '+n;
+    n--;DR.wait=setTimeout(tick,1000);
+  };
+  tick();
 }
 function drillHear(){
   audio();DR.hear.forEach(clearTimeout);DR.hear=[];
