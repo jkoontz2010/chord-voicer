@@ -234,6 +234,7 @@ h2.tview{font-size:1.5rem}
 .dmsg.good{color:var(--rh)}
 .dmsg.bad{color:var(--warn)}
 #dKeys .chip{min-width:44px;min-height:34px}
+#dQuals .chip{min-height:34px}
 #dKeys .chip.done{background:var(--rh);border-color:var(--rh);color:#fff}
 #dKeys .chip[aria-current="true"]{outline:2px solid var(--accent);outline-offset:2px}
 </style>
@@ -533,9 +534,10 @@ h2.tview{font-size:1.5rem}
     <div class="row">
       <label class="field">Drill <select id="dKind"></select></label>
       <label class="field">Order <select id="dOrder"><option value="fifths">Circle of fifths</option><option value="chrom">Up by half steps</option><option value="shuf">Shuffled</option></select></label>
-      <label class="field">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
+      <label class="field" id="dDirWrap">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
       <label class="field">Sound <select id="dInstSel"></select></label>
     </div>
+    <div class="row" id="dQualWrap" hidden><span class="small">Chords to drill</span><div class="row" id="dQuals" role="group" aria-label="Chords to drill"></div></div>
     <p class="small" id="dInstStatus" hidden></p>
   </section>
   <section class="panel" aria-label="Drill">
@@ -560,7 +562,7 @@ h2.tview{font-size:1.5rem}
     <div class="row" id="dKeys" role="group" aria-label="Pick one"></div>
     <div class="row"><button class="chip" id="dReset" type="button">Clear the ticks</button></div>
   </section>
-  <p class="small">Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. Finishing a drill starts a three second countdown to the next one, so your hands can stay on the piano. Only a clean pass gets a tick; anything else comes round again. Start over cancels the countdown.</p>
+  <p class="small" id="dHelp"></p>
 </div>
 
 <script id="engine">
@@ -1862,30 +1864,60 @@ function teachSteps(o){
   return steps;
 }
 /* ---------- drills: the page names something to play, listens, and says whether that was it ----------
-   A drill kind is a pattern of half steps above a starting note. Adding a kind here is enough for it to show up in the Drills view. */
+   A drill kind is either a run of notes played in order (scales) or a set of notes held together (chords).
+   Adding a kind, or a variant of a chord kind, here is enough for it to show up in the Drills view. */
 const SCALE_FING_MAJ={0:['12312345','54321321'],7:['12312345','54321321'],2:['12312345','54321321'],9:['12312345','54321321'],4:['12312345','54321321'],
   11:['12312345','43214321'],5:['12341234','54321321'],10:['21231234','32143213'],3:['31234123','32143213'],8:['34123123','32143213'],1:['23123412','32143213'],6:['23412312','43213214']};
+const AUG_TONIC=MAJ_TONIC.map((n,i)=>i===6?'G♭':n);
+/* letters: which letter each chord tone takes, counted from the root, so the third of D minor is an F and never an E sharp */
+const TRIADS={
+  maj:{name:'Major',word:'major',sym:'',steps:[0,4,7],letters:[0,2,4],root:MAJ_TONIC},
+  min:{name:'Minor',word:'minor',sym:'m',steps:[0,3,7],letters:[0,2,4],root:MIN_TONIC},
+  dim:{name:'Diminished',word:'diminished',sym:'°',steps:[0,3,6],letters:[0,2,4],root:MIN_TONIC},
+  aug:{name:'Augmented',word:'augmented',sym:'+',steps:[0,4,8],letters:[0,2,4],root:AUG_TONIC},
+  sus4:{name:'Sus4',word:'sus4',sym:'sus4',steps:[0,5,7],letters:[0,3,4],root:MAJ_TONIC},
+  sus2:{name:'Sus2',word:'sus2',sym:'sus2',steps:[0,2,7],letters:[0,1,4],root:MAJ_TONIC}
+};
 const DRILLS={
-  major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],letters:true,label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ}
+  major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ},
+  triads:{name:'Three note chords',noun:'chord',chord:true,variants:TRIADS,defaults:['maj','min'],fing:['135','531']}
 };
 const DRILL_ORDERS={fifths:[0,7,2,9,4,11,6,1,8,3,10,5],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const ORDINALS=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
-/* one letter per scale step, so F sharp major gets its E sharp */
-function drillSpell(kind,tonic){
-  const d=DRILLS[kind],name=d.tonicName(tonic),L=LETTERS.indexOf(name[0]);
-  return d.steps.map((st,i)=>{
-    const pc=mod(tonic+st,12);
-    if(!d.letters)return pcName(pc,makeKey(tonic,'major'));
-    const letter=LETTERS[(L+i)%7],acc=mod(pc-LETTER_PC[letter]+6,12)-6;
+const INVERSIONS=['root position','1st inversion','2nd inversion','3rd inversion'];
+/* one letter per step, so F sharp major gets its E sharp */
+function drillLetters(rootName,tonic,steps,letters){
+  const L=LETTERS.indexOf(rootName[0]);
+  return steps.map((st,i)=>{
+    const pc=mod(tonic+st,12),letter=LETTERS[(L+(letters?letters[i]:i))%7],acc=mod(pc-LETTER_PC[letter]+6,12)-6;
     return letter+(acc===1?'♯':acc===-1?'♭':acc===2?'𝄪':acc===-2?'𝄫':'');
   });
 }
-function drillItem(kind,tonic,dir){
-  const d=DRILLS[kind],up=d.steps,names=drillSpell(kind,tonic),back=dir==='updown';
-  const idx=up.map((_,i)=>i).concat(back?up.map((_,i)=>i).slice(0,-1).reverse():[]);
-  return {id:kind+':'+dir+':'+tonic,kind,tonic,dir,label:d.label(tonic),noun:d.noun,offs:idx.map(i=>up[i]),names:idx.map(i=>names[i]),deg:idx,turn:back?up.length:0,fing:d.fing?d.fing[tonic]:null};
+function drillSpell(kind,tonic){const d=DRILLS[kind];return drillLetters(d.tonicName(tonic),tonic,d.steps);}
+function drillQuals(kind,quals){
+  const d=DRILLS[kind];if(!d.chord)return [];
+  const q=Object.keys(d.variants).filter(k=>Array.isArray(quals)&&quals.includes(k));
+  return q.length?q:d.defaults.slice();
 }
-function drillStart(){return {i:0,slips:0,last:null,miss:{},done:false};}
+/* everything the drill can ask for, as keys, in the order it will ask. Scales: "7". Chords: "7:min". */
+function drillKeys(kind,order,quals){
+  const d=DRILLS[kind],roots=DRILL_ORDERS[order]||DRILL_ORDERS.fifths;
+  if(!d.chord)return roots.map(String);
+  const q=drillQuals(kind,quals),out=[];
+  roots.forEach(t=>q.forEach(k=>out.push(t+':'+k)));
+  return out;
+}
+function drillItem(kind,key,dir){
+  const d=DRILLS[kind],parts=String(key).split(':'),tonic=mod(+parts[0]||0,12);
+  if(d.chord){
+    const c=d.variants[parts[1]]||d.variants[d.defaults[0]],q=d.variants[parts[1]]?parts[1]:d.defaults[0],root=c.root[tonic];
+    return {id:kind+':'+tonic+':'+q,key:tonic+':'+q,kind,tonic,chord:true,label:root+' '+c.word,short:root+c.sym,noun:d.noun,offs:c.steps.slice(),names:drillLetters(root,tonic,c.steps,c.letters),deg:c.steps.map((_,i)=>i),turn:0,fing:d.fing};
+  }
+  const up=d.steps,names=drillSpell(kind,tonic),back=dir==='updown';
+  const idx=up.map((_,i)=>i).concat(back?up.map((_,i)=>i).slice(0,-1).reverse():[]);
+  return {id:kind+':'+dir+':'+tonic,key:String(tonic),kind,tonic,dir,label:d.label(tonic),short:d.tonicName(tonic),noun:d.noun,offs:idx.map(i=>up[i]),names:idx.map(i=>names[i]),deg:idx,turn:back?up.length:0,fing:d.fing?d.fing[tonic]:null};
+}
+function drillStart(){return {i:0,slips:0,last:null,miss:{},have:[],done:false};}
 /* one played note in, one verdict out. Any octave counts; the same note again (the other hand, or a repeated top note) is let through. */
 function drillFeed(item,st,midi){
   if(st.done)return {type:'ignore'};
@@ -1900,14 +1932,26 @@ function drillFeed(item,st,midi){
   st.slips++;st.miss[st.i]=(st.miss[st.i]||0)+1;
   return {type:'slip',i:st.i,pc,want};
 }
-function drillNext(order,cur,done){
-  const list=DRILL_ORDERS[order]||DRILL_ORDERS.fifths,open=list.filter(t=>!done(t)&&t!==cur);
-  if(order==='shuf'){const pool=open.length?open:list.filter(t=>t!==cur);return pool[Math.floor(Math.random()*pool.length)];}
+/* chords: held is every key that is down right now, midi is the key that just went down (null when one came up).
+   It is the chord once all of its notes are down together and nothing else is. Any octave, any inversion, doubled notes are fine. */
+function drillChordFeed(item,st,held,midi){
+  if(st.done)return {type:'ignore'};
+  const pcs=item.offs.map(o=>mod(item.tonic+o,12)),hp=held.map(m=>mod(m,12));
+  st.have=pcs.map(p=>hp.includes(p));
+  if(midi!=null&&!pcs.includes(mod(midi,12))){st.slips++;return {type:'slip',pc:mod(midi,12)};}
+  if(hp.some(p=>!pcs.includes(p)))return {type:'hold'};
+  const n=st.have.filter(Boolean).length;
+  if(n===pcs.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:pcs.indexOf(mod(Math.min.apply(null,held),12))};}
+  return {type:midi==null?'ignore':'ok',n};
+}
+function drillNext(list,cur,done,shuffle){
+  const open=list.filter(k=>!done(k)&&k!==cur);
+  if(shuffle){const pool=open.length?open:list.filter(k=>k!==cur);return pool.length?pool[Math.floor(Math.random()*pool.length)]:cur;}
   const at=list.indexOf(cur);
   for(let k=1;k<=list.length;k++){const t=list[(at+k)%list.length];if(!done(t))return t;}
   return list[(at+1)%list.length];
 }
-if(typeof module!=='undefined')module.exports={DRILLS,DRILL_ORDERS,drillSpell,drillItem,drillStart,drillFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3383,77 +3427,99 @@ function teachInit(){
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY='chordVoicer.drill',DLO=53,DHI=77;
-const DR={open:false,kind:'major',order:'fifths',dir:'up',show:false,done:{},tonic:0,item:null,st:null,rearm:false,wait:null,hear:[],held:new Set()};
-try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s)['kind','order','dir','show','done','tonic'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});}catch(e){}
+const DR={open:false,kind:'major',order:'fifths',dir:'up',show:false,done:{},cur:'0',quals:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
+try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
 if(!DRILLS[DR.kind])DR.kind='major';
 if(!['fifths','chrom','shuf'].includes(DR.order))DR.order='fifths';
 if(DR.dir!=='updown')DR.dir='up';
 if(typeof DR.done!=='object'||!DR.done)DR.done={};
-DR.tonic=mod(Math.round(+DR.tonic)||0,12);
-function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,tonic:DR.tonic}));}catch(e){}}
-const dId=t=>DR.kind+':'+DR.dir+':'+t;
-const dDone=t=>!!DR.done[dId(t)];
+if(typeof DR.quals!=='object'||!DR.quals)DR.quals={};
+function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,cur:DR.cur,quals:DR.quals}));}catch(e){}}
+const dChord=()=>!!DRILLS[DR.kind].chord;
+const dQuals=()=>drillQuals(DR.kind,DR.quals[DR.kind]);
+const dList=()=>drillKeys(DR.kind,DR.order,dQuals());
+const dId=k=>drillItem(DR.kind,k,DR.dir).id;
+const dDone=k=>!!DR.done[dId(k)];
 const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
 function dFold(m){if(m>=DLO&&m<=DHI)return m;let x=m;while(x<DLO)x+=12;while(x>DHI)x-=12;return x;}
 function drillQuiet(){clearTimeout(DR.wait);DR.wait=null;$('dCount').hidden=true;DR.hear.forEach(clearTimeout);DR.hear=[];}
 function drillMsg(t,cls){const el=$('dMsg');el.textContent=t;el.className='dmsg'+(cls?' '+cls:'');}
-function drillSet(t){
+function drillSet(k){
   drillQuiet();
-  DR.tonic=mod(t,12);DR.item=drillItem(DR.kind,DR.tonic,DR.dir);DR.st=drillStart();DR.rearm=false;
+  const list=dList();
+  DR.cur=list.includes(String(k))?String(k):list[0];
+  DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();
+  DR.latch.forEach(m=>DR.held.delete(m));DR.latch.clear();
   drillSave();drillRender();
-  drillMsg('Listening. Start on '+DR.item.names[0]+', any octave.');
+  drillMsg(DR.item.chord?'Listening. Hold all three notes of '+DR.item.label+' together. Any octave, any inversion.':'Listening. Start on '+DR.item.names[0]+', any octave.');
 }
 function drillSlots(){
   const it=DR.item,st=DR.st;
   $('dSlots').innerHTML=it.names.map((nm,i)=>{
-    const ok=i<st.i,cur=i===st.i&&!st.done,miss=st.miss[i];
+    const ok=it.chord?!!st.have[i]||st.done:i<st.i,cur=!it.chord&&i===st.i&&!st.done,miss=st.miss[i];
     return (it.turn&&i===it.turn?'<span class="dturn"></span>':'')+'<span class="dslot'+(ok?' ok':'')+(cur?' cur':'')+(miss?' miss':'')+'">'+(ok||DR.show?esc(nm):i===0?esc(nm):'·')+'</span>';
   }).join('');
 }
 function drillRender(){
-  const it=DR.item,d=DRILLS[DR.kind],list=DRILL_ORDERS.fifths,n=list.filter(dDone).length;
-  $('dAsk').textContent='Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
+  const it=DR.item,d=DRILLS[DR.kind],list=dList(),n=list.filter(dDone).length,q=dQuals();
+  $('dAsk').textContent=it.chord?'Play this chord, all three notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
   $('dName').textContent=it.label;
-  $('dProg').textContent=n+' of 12 clean';
+  $('dProg').textContent=n+' of '+list.length+' clean';
+  $('dDirWrap').hidden=!!d.chord;$('dQualWrap').hidden=!d.chord;
+  if(d.chord)$('dQuals').innerHTML=Object.keys(d.variants).map(k=>'<button type="button" class="chip tog" data-q="'+k+'" aria-pressed="'+q.includes(k)+'">'+esc(d.variants[k].name)+'</button>').join('');
   $('dShow').setAttribute('aria-pressed',String(DR.show));$('dShow').textContent=DR.show?'Hide the notes':'Show the notes';
-  const base=dBase(it.tonic),v={T:null,lh:[],rh:DR.show?d.steps.map(s=>base+s):[]};
+  const base=dBase(it.tonic),v={T:null,lh:[],rh:DR.show?it.offs.map(s=>base+s):[]};
   $('dKb').innerHTML=tKbSvg(v,DLO,DHI,true,false);
   DR.held.forEach(m=>drillDot(m,true));
-  const f=$('dFing');f.hidden=!(DR.show&&it.fing);
-  if(it.fing)f.innerHTML='Fingers going up, 1 is the thumb. Right hand <span class="mono">'+it.fing[0].split('').join(' ')+'</span> · left hand <span class="mono">'+it.fing[1].split('').join(' ')+'</span>. Coming down is the same in reverse.';
-  $('dKeys').innerHTML=(DRILL_ORDERS[DR.order]||list).map(t=>'<button type="button" class="chip'+(dDone(t)?' done':'')+'" data-t="'+t+'"'+(t===it.tonic?' aria-current="true"':'')+' aria-label="'+esc(d.label(t))+(dDone(t)?', done':'')+'">'+esc(d.tonicName(t))+(dDone(t)?' ✓':'')+'</button>').join('');
+  const f=$('dFing'),sp=x=>'<span class="mono">'+x.split('').join(' ')+'</span>';f.hidden=!(DR.show&&it.fing);
+  if(it.fing)f.innerHTML=it.chord?'Fingers in root position, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'.'
+    :'Fingers going up, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'. Coming down is the same in reverse.';
+  $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=dDone(k);return '<button type="button" class="chip'+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'</button>';}).join('');
+  $('dHelp').textContent=it.chord?'Hold the three notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. Finishing starts a three second countdown to the next chord. Only a clean pass gets a tick; anything else comes round again. Start over cancels the countdown.'
+    :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. Finishing a drill starts a three second countdown to the next one, so your hands can stay on the piano. Only a clean pass gets a tick; anything else comes round again. Start over cancels the countdown.';
   drillSlots();
 }
 function drillDot(m,on){const d=$('dKb').querySelector('.tdot[data-d="'+dFold(m)+'"]');if(d)d.classList.toggle('on',on);}
 function drillNote(midi,on){
   if(on)DR.held.add(midi);else DR.held.delete(midi);
   drillDot(midi,on);
-  if(!on||!DR.item)return;
-  if(DR.rearm){DR.st=drillStart();DR.rearm=false;}
-  const it=DR.item,r=drillFeed(it,DR.st,midi),key={flats:it.tonic!==0&&makeKey(it.tonic,'major').flats};
-  if(r.type==='ignore')return;
-  if(r.type==='ok')drillMsg(DR.st.slips?'Keep going. '+DR.st.slips+' slip'+(DR.st.slips>1?'s':'')+' so far.':'Good. Keep going.');
-  else if(r.type==='restart')drillMsg('Back on '+it.names[0]+'. Fresh attempt.');
-  else if(r.type==='slip')drillMsg('That was '+pcName(r.pc,key)+'. The '+ORDINALS[it.deg[r.i]]+' note'+(it.turn&&r.i>=it.turn?' on the way down':'')+' is '+it.names[r.i]+'.','bad');
-  else if(r.type==='done'){
+  if(!DR.item)return;
+  const it=DR.item,flat={flats:it.chord?it.names.some(x=>x.includes('♭')):it.tonic!==0&&makeKey(it.tonic,'major').flats};
+  const slipsText=n=>n+' slip'+(n>1?'s':'');
+  let r;
+  if(it.chord){
+    r=drillChordFeed(it,DR.st,Array.from(DR.held),on?midi:null);
+    if(r.type==='ignore'){if(!DR.st.done)drillSlots();return;}
+    if(r.type==='ok')drillMsg(r.n+' of '+it.offs.length+' down. Keep holding.');
+    else if(r.type==='slip')drillMsg(pcName(r.pc,flat)+' is not in '+it.label+'. Lift it.','bad');
+    else if(r.type==='hold')drillMsg('Lift the note that does not belong.','bad');
+  }else{
+    if(!on)return;
+    r=drillFeed(it,DR.st,midi);
+    if(r.type==='ignore')return;
+    if(r.type==='ok')drillMsg(DR.st.slips?'Keep going. '+slipsText(DR.st.slips)+' so far.':'Good. Keep going.');
+    else if(r.type==='restart')drillMsg('Back on '+it.names[0]+'. Fresh attempt.');
+    else if(r.type==='slip')drillMsg('That was '+pcName(r.pc,flat)+'. The '+ORDINALS[it.deg[r.i]]+' note'+(it.turn&&r.i>=it.turn?' on the way down':'')+' is '+it.names[r.i]+'.','bad');
+  }
+  if(r.type==='done'){
+    const how=it.chord?', '+INVERSIONS[r.inv]:', every note in order';
     if(r.clean){
       DR.done[it.id]=1;drillSave();
-      const all=DRILL_ORDERS.fifths.every(dDone);
-      drillMsg('Correct. That was '+it.label+', every note in order.'+(all?' That is all twelve.':''),'good');
+      const list=dList(),all=list.every(dDone);
       drillRender();
-      drillCount('Correct. That was '+it.label+', every note in order.'+(all?' That is all twelve.':''),'good');
+      drillCount('Correct. That was '+it.label+how+'.'+(all?' That is all '+list.length+'.':''),'good');
       return;
     }
     drillSlots();
-    drillCount('You got through '+it.label+' with '+r.slips+' slip'+(r.slips>1?'s':'')+'. It stays unticked and will come round again.','bad');
+    drillCount((it.chord?'That is '+it.label+how+', after ':'You got through '+it.label+' with ')+slipsText(r.slips)+'. It stays unticked and will come round again.','bad');
     return;
   }
   drillSlots();
 }
-/* a finished drill moves on by itself; the countdown says when, and Start over or picking a key cancels it */
+/* a finished drill moves on by itself; the countdown says when, and Start over or picking another one cancels it */
 function drillCount(text,cls){
   clearTimeout(DR.wait);
-  const next=drillNext(DR.order,DR.tonic,dDone),name=DRILLS[DR.kind].label(next);
+  const next=drillNext(dList(),DR.cur,dDone,DR.order==='shuf'),name=drillItem(DR.kind,next,DR.dir).label;
   let n=3;
   const tick=()=>{
     if(n<=0){DR.wait=null;drillSet(next);return;}
@@ -3467,16 +3533,17 @@ function drillHear(){
   audio();DR.hear.forEach(clearTimeout);DR.hear=[];
   const it=DR.item,base=dBase(it.tonic);
   it.offs.forEach((o,i)=>{
-    tone(base+o,i*.3,.55,.6);
-    DR.hear.push(setTimeout(()=>drillDot(base+o,true),i*300),setTimeout(()=>drillDot(base+o,false),i*300+260));
+    const at=it.chord?i*18:i*300,len=it.chord?1200:260;
+    tone(base+o,at/1000,it.chord?1.8:.55,.6);
+    DR.hear.push(setTimeout(()=>drillDot(base+o,true),at),setTimeout(()=>drillDot(base+o,DR.held.has(base+o)),at+len));
   });
 }
 function drillOpen(on){
   stopAll();teachStop();drillQuiet();
   if(on&&TM.open)teachOpen(false);
-  DR.open=on;DR.held.clear();
+  DR.open=on;DR.held.clear();DR.latch.clear();
   $('drillView').hidden=!on;$('playView').hidden=true;$('teachView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
-  if(on)drillSet(DR.tonic);else if(lastScore)renderScore(lastScore[0],lastScore[1]);
+  if(on)drillSet(DR.cur);else if(lastScore)renderScore(lastScore[0],lastScore[1]);
 }
 function drillInit(){
   $('drillBtn').onclick=()=>drillOpen(true);
@@ -3484,19 +3551,31 @@ function drillInit(){
   $('dMidi').onclick=connectMidi;
   $('dKind').innerHTML=Object.keys(DRILLS).map(k=>'<option value="'+k+'">'+DRILLS[k].name+'</option>').join('');$('dKind').value=DR.kind;
   $('dOrder').value=DR.order;$('dDir').value=DR.dir;
-  $('dKind').onchange=e=>{DR.kind=e.target.value;drillSet(DR.tonic);};
+  $('dKind').onchange=e=>{DR.kind=e.target.value;drillSet(DR.item?DR.item.tonic:0);};
   $('dOrder').onchange=e=>{DR.order=e.target.value;drillSave();drillRender();};
-  $('dDir').onchange=e=>{DR.dir=e.target.value;drillSet(DR.tonic);};
+  $('dDir').onchange=e=>{DR.dir=e.target.value;drillSet(DR.cur);};
+  $('dQuals').onclick=e=>{
+    const b=e.target.closest('[data-q]');if(!b)return;
+    const q=dQuals(),k=b.dataset.q,next=q.includes(k)?q.filter(x=>x!==k):q.concat(k);
+    if(!next.length)return;                 /* always at least one kind of chord */
+    DR.quals[DR.kind]=next;const l=dList();drillSet(l.includes(DR.cur)?DR.cur:l.find(x=>x.split(':')[0]===String(DR.item.tonic)));
+  };
   $('dShow').onclick=()=>{DR.show=!DR.show;drillSave();drillRender();};
   $('dHear').onclick=drillHear;
-  $('dAgain').onclick=()=>drillSet(DR.tonic);
-  $('dNext').onclick=()=>drillSet(drillNext(DR.order,DR.tonic,dDone));
-  $('dKeys').onclick=e=>{const b=e.target.closest('[data-t]');if(b)drillSet(+b.dataset.t);};
-  $('dReset').onclick=()=>{Object.keys(DR.done).forEach(k=>{if(k.startsWith(DR.kind+':'+DR.dir+':'))delete DR.done[k];});drillSave();drillRender();};
+  $('dAgain').onclick=()=>drillSet(DR.cur);
+  $('dNext').onclick=()=>drillSet(drillNext(dList(),DR.cur,dDone,DR.order==='shuf'));
+  $('dKeys').onclick=e=>{const b=e.target.closest('[data-k]');if(b)drillSet(b.dataset.k);};
+  $('dReset').onclick=()=>{dList().forEach(k=>{delete DR.done[dId(k)];});drillSave();drillRender();};
   const kb=$('dKb'),dp=new Map();
   kb.addEventListener('pointerdown',e=>{
     const m=e.target&&e.target.dataset&&e.target.dataset.m;if(m==null)return;
-    e.preventDefault();audio();dp.set(e.pointerId,+m);tone(+m,0,1.4,.7);drillNote(+m,true);
+    e.preventDefault();audio();
+    if(dChord()){                            /* chords: a tapped key stays down until it is tapped again */
+      if(DR.latch.has(+m)){DR.latch.delete(+m);drillNote(+m,false);}
+      else{DR.latch.add(+m);tone(+m,0,1.4,.7);drillNote(+m,true);}
+      return;
+    }
+    dp.set(e.pointerId,+m);tone(+m,0,1.4,.7);drillNote(+m,true);
   });
   const up=e=>{if(dp.has(e.pointerId)){drillNote(dp.get(e.pointerId),false);dp.delete(e.pointerId);}};
   ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,up));
