@@ -230,7 +230,7 @@ h2.tview{font-size:1.5rem}
 .dturn{flex-basis:100%;height:0}
 .dmsg{font:600 1.05rem/1.35 var(--body);min-height:2.7em}
 .dmsg{min-height:0}
-.dcount{font:700 1.5rem/1.2 var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
+.dcount{font:500 .92rem/1.35 var(--body);color:var(--rh)}
 .dmsg.good{color:var(--rh)}
 .dmsg.bad{color:var(--warn)}
 #dKeys .chip{min-width:44px;min-height:34px}
@@ -3567,7 +3567,7 @@ function teachInit(){
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY='chordVoicer.drill',DLO=53,DHI=77;
-const DR={open:false,focus:null,cool:0,fnote:'',kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
+const DR={open:false,go:null,focus:null,cool:0,fnote:'',kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
 try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals','stats'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.stats==null)DR.order='smart';if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
 if(!DRILLS[DR.kind])DR.kind='major';
 if(!['smart','fifths','chrom','shuf'].includes(DR.order))DR.order='smart';
@@ -3592,24 +3592,25 @@ function focusBegin(keys,note){
 }
 function focusEnd(done){
   const f=DR.focus;DR.focus=null;DR.cool=8;
-  DR.fnote=done&&f?'Focus session done: '+f.keys.map(k=>drillItem(DR.kind,k,DR.dir).short+' '+f.from[k]+'% → '+dPct(k)+'%').join(', ')+'. ':'';
+  DR.fnote=done&&f?'Focus session done: '+f.keys.map(k=>drillItem(DR.kind,k,DR.dir).short+' '+f.from[k]+'% → '+dPct(k)+'%').join(', ')+'.':'';
 }
 function dPickNext(){
   const list=dList();
   if(DR.focus&&DR.focus.sig!==dSig())DR.focus=null;
   if(!DR.focus&&dSmart()&&DR.cool<=0){
     const p=drillProblems(list,dRec,Date.now());
-    if(p.length>=3)focusBegin(p.slice(0,3),'Problem spots found. Focus session: ');
+    if(p.length>=3)focusBegin(p.slice(0,3),'Problem spots found: focus session started.');
   }
   if(DR.focus){const k=focusNext(DR.focus,DR.cur);if(k!=null)return k;focusEnd(true);}
   return dSmart()?drillPick(list,DR.cur,dRec,Date.now(),DR.recent):drillNext(list,DR.cur,dDone,DR.order==='shuf');
 }
 const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
 function dFold(m){if(m>=DLO&&m<=DHI)return m;let x=m;while(x<DLO)x+=12;while(x>DHI)x-=12;return x;}
-function drillQuiet(){clearTimeout(DR.wait);DR.wait=null;clearTimeout(DR.settle);DR.settle=null;$('dCount').hidden=true;DR.hear.forEach(clearTimeout);DR.hear=[];}
+function drillQuiet(){DR.go=null;clearTimeout(DR.wait);DR.wait=null;clearTimeout(DR.settle);DR.settle=null;$('dCount').hidden=true;DR.hear.forEach(clearTimeout);DR.hear=[];}
 function drillMsg(t,cls){const el=$('dMsg');el.textContent=t;el.className='dmsg'+(cls?' '+cls:'');}
-function drillSet(k){
+function drillSet(k,last){
   drillQuiet();
+  if(last){$('dCount').hidden=false;$('dCount').textContent=last;}   /* what just happened stays on show while the next item listens */
   const list=dList();
   const was=DR.cur;
   DR.cur=list.includes(String(k))?String(k):list[0];
@@ -3652,8 +3653,8 @@ function drillRender(){
   $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=!dSmart()&&dDone(k),pc=dPct(k);return '<button type="button" class="chip lv-'+lv(k)+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+', mastery '+pc+'%'+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'<i style="width:'+pc+'%"></i></button>';}).join('');
   drillBoard();
   drillRef(!!it.set);
-  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips for a tick and a two second countdown to the next scale. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.chord?'Hold the three notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass gets a tick and a two second countdown to the next chord. If you finish with slips you stay on it and play it again until it is clean. Start over cancels the countdown; Next skips ahead.'
-    :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass gets a tick and a two second countdown to the next one, so your hands can stay on the piano. If you finish with slips you stay on it and play it again until it is clean. Start over cancels the countdown; Next skips ahead.';
+  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips and the next scale comes up as soon as you let go. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.chord?'Hold the three notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass moves straight to the next chord as soon as you let go of the keys. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.'
+    :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass moves straight to the next one as soon as you let go of the keys, so your hands can stay on the piano. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.';
   drillSlots();
 }
 function drillDone(r){
@@ -3715,6 +3716,7 @@ function drillNote(midi,on){
   if(on)DR.held.add(midi);else DR.held.delete(midi);
   drillDot(midi,on);
   if(!DR.item)return;
+  if(DR.go){if(!on)drillAdvance();return;}
   const it=DR.item,flat={flats:it.chord?it.names.some(x=>x.includes('♭')):it.tonic!==0&&makeKey(it.tonic,'major').flats};
   const slipsText=n=>n+' slip'+(n>1?'s':'');
   let r;
@@ -3751,19 +3753,18 @@ function drillNote(midi,on){
   if(r.type==='done'){drillDone(r);return;}
   drillSlots();
 }
-/* a clean pass moves on by itself; the countdown says when, and Start over or picking another one cancels it */
 function drillCount(text,cls){
-  clearTimeout(DR.wait);
-  DR.fnote='';
-  const next=dPickNext(),note=DR.fnote,name=drillItem(DR.kind,next,DR.dir).label;
-  let n=2;
-  const tick=()=>{
-    if(n<=0){DR.wait=null;drillSet(next);return;}
-    drillMsg(text,cls);
-    $('dCount').hidden=false;$('dCount').textContent=note+(note?'next ':'Next: ')+name+' in '+n;
-    n--;DR.wait=setTimeout(tick,1000);
-  };
-  tick();
+  DR.latch.forEach(m=>{DR.held.delete(m);drillDot(m,false);});DR.latch.clear();
+  DR.go={text};
+  drillMsg(text+(DR.held.size?' Let go of the keys to move on.':''),cls);
+  drillAdvance();
+}
+/* no waiting between items: the next one is up the moment every key has come back up, so nothing still held can count towards it */
+function drillAdvance(){
+  if(!DR.go||DR.held.size)return;
+  const g=DR.go;DR.go=null;DR.fnote='';
+  const next=dPickNext(),note=DR.fnote;
+  drillSet(next,'✓ '+g.text+(note?' '+note:''));
 }
 function drillHear(){
   audio();DR.hear.forEach(clearTimeout);DR.hear=[];
