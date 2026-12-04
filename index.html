@@ -590,7 +590,7 @@ h2.tview{font-size:1.5rem}
       <div class="row"><button class="btn" id="dFocusBtn" type="button">Focus on my weakest three</button><button class="chip" id="dForget" type="button">Reset mastery for this drill</button></div>
     </div>
     <div class="dboard" id="dBoardRows"></div>
-    <p class="small">Mastery is worked out from your first go at an item each time it comes up: no slips and a time at or under your own usual pace scores full marks, each slip or a slow go scores less, and recent goes count most. It fades if you leave an item alone, more slowly the more clean goes in a row you have had. 80% and up counts as mastered. In adaptive order the lower an item's mastery, the more often it is asked. When three items have each slipped on at least two first goes, the latest included, a focus session starts by itself: those three in turn, four rounds, then any that still slipped keep going round until they come out clean.</p>
+    <p class="small">Mastery is worked out from your first go at an item each time it comes up: no slips and a time at or under your own usual pace scores full marks, each slip or a slow go scores less, and recent goes count most. It fades if you leave an item alone, more slowly the more clean goes in a row you have had. 80% and up counts as mastered. In adaptive order the lower an item's mastery, the more often it is asked. Chords on white keys only are asked a quarter as often as the rest, and chords with black keys are introduced first. When three items have each slipped on at least two first goes, the latest included, a focus session starts by itself: those three in turn, four rounds, then any that still slipped keep going round until they come out clean.</p>
   </section>
   <p class="small" id="dHelp"></p>
   <section class="panel" id="dRef" hidden aria-label="Reference: black keys in every major scale">
@@ -2014,7 +2014,7 @@ function drillNext(list,cur,done,shuffle){
      what is left of it  E = M x 2^(-days since last go / half life), half life = 2 days doubling with each clean go in a row, up to 64
      how often it comes  weight = (1 - E)^2 + 0.04, never twice running, less likely if it was one of the last two
      new items           two at a time in teaching order, and mostly held back while four or more items are below 0.4 */
-const MASTERY={rate:.35,master:.8,learn:.4,floor:.04,newAtOnce:2,newWeight:.6,newWeightBusy:.12,weakLimit:4,maxTime:60};
+const MASTERY={rate:.35,master:.8,learn:.4,floor:.04,newAtOnce:2,newWeight:.6,newWeightBusy:.12,weakLimit:4,easy:.25,maxTime:60};
 function drillScore(slips,time,pace){
   const acc=1/(1+Math.max(0,slips||0));
   const speed=time>0&&pace>0?clamp(pace/time,.5,1):1;
@@ -2045,18 +2045,23 @@ function drillPace(recs){
   const h=ts.length>>1;return ts.length%2?ts[h]:(ts[h-1]+ts[h])/2;
 }
 /* list: keys in teaching order. rec(key) gives the record or nothing. recent: the keys asked just before cur. rand: 0..1 */
-function drillWeights(list,cur,rec,now,recent){
+/* bias(key): how much an item deserves the turn compared with the rest, 1 unless said otherwise. Easy items get less than 1:
+   they still come round, just less often, and harder new items are brought in ahead of them. */
+function drillEase(item){return item.chord&&!item.offs.some(o=>isBlackPc(item.tonic+o))?MASTERY.easy:1;}   /* a chord on white keys only */
+function drillWeights(list,cur,rec,now,recent,bias){
+  const b=k=>bias?bias(k):1;
+  const unseen=list.filter(k=>{const r=rec(k);return !r||!r.n;}).filter(k=>k!==cur||list.length<2);
+  const intro=unseen.map((k,i)=>({k,i,b:b(k)})).sort((x,y)=>y.b-x.b||x.i-y.i).slice(0,MASTERY.newAtOnce).map(o=>o.k);
   /* with four or more items still below "learning", new ones are held back so the weak ones get the turns */
   const weak=list.filter(k=>{const r=rec(k);return r&&r.n&&drillMastery(r,now)<MASTERY.learn;}).length;
   const nw=weak>=MASTERY.weakLimit?MASTERY.newWeightBusy:MASTERY.newWeight;
-  let fresh=0;
   return list.map(k=>{
     if(k===cur&&list.length>1)return 0;
     const r=rec(k);let w;
-    if(!r||!r.n){fresh++;w=fresh<=MASTERY.newAtOnce?nw:0;}   /* new ones are fed in a couple at a time, in teaching order */
+    if(!r||!r.n)w=intro.includes(k)?nw:0;   /* new ones are fed in a couple at a time: harder first, then teaching order */
     else{const e=drillMastery(r,now);w=(1-e)*(1-e)+MASTERY.floor;}
     if(recent&&recent.includes(k))w*=.3;
-    return w;
+    return w*b(k);
   });
 }
 /* problem areas: slipped on the first go at least twice, including the latest one, and still below "learning". Weakest first. */
@@ -2084,14 +2089,14 @@ function focusNext(f,cur){
   }
   return f.batch.shift();
 }
-function drillPick(list,cur,rec,now,recent,rand){
-  const w=drillWeights(list,cur,rec,now,recent),sum=w.reduce((a,b)=>a+b,0);
+function drillPick(list,cur,rec,now,recent,rand,bias){
+  const w=drillWeights(list,cur,rec,now,recent,bias),sum=w.reduce((a,b)=>a+b,0);
   if(!(sum>0))return list[(list.indexOf(cur)+1)%list.length];
   let x=(rand==null?Math.random():rand)*sum;
   for(let i=0;i<list.length;i++){x-=w[i];if(x<0)return list[i];}
   return list[list.length-1];
 }
-if(typeof module!=='undefined')module.exports={MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3602,7 +3607,7 @@ function dPickNext(){
     if(p.length>=3)focusBegin(p.slice(0,3),'Problem spots found: focus session started.');
   }
   if(DR.focus){const k=focusNext(DR.focus,DR.cur);if(k!=null)return k;focusEnd(true);}
-  return dSmart()?drillPick(list,DR.cur,dRec,Date.now(),DR.recent):drillNext(list,DR.cur,dDone,DR.order==='shuf');
+  return dSmart()?drillPick(list,DR.cur,dRec,Date.now(),DR.recent,null,k=>drillEase(drillItem(DR.kind,k,DR.dir))):drillNext(list,DR.cur,dDone,DR.order==='shuf');
 }
 const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
 function dFold(m){if(m>=DLO&&m<=DHI)return m;let x=m;while(x<DLO)x+=12;while(x>DHI)x-=12;return x;}
