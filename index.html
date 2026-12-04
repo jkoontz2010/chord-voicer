@@ -256,6 +256,9 @@ h2.tview{font-size:1.5rem}
 .dref figcaption{font-size:.9rem}
 .dref .kbk.k-rh{fill:var(--rh)}
 .dref figcaption b{font-family:var(--display)}
+.dref.wide{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.dref .dgroup{grid-column:1/-1;margin:6px 0 0}
+.dref .dgroup b{font-family:var(--display);font-size:1.05rem}
 #dKeys .chip.done{background:var(--rh);border-color:var(--rh);color:#fff}
 #dKeys .chip[aria-current="true"]{outline:2px solid var(--accent);outline-offset:2px}
 </style>
@@ -594,7 +597,7 @@ h2.tview{font-size:1.5rem}
   </section>
   <p class="small" id="dHelp"></p>
   <section class="panel" id="dRef" hidden aria-label="Reference: black keys in every major scale">
-    <div><h2>Black keys in every major scale</h2><p class="small">The answers, round the circle of fifths. Scroll back up to be tested on them.</p></div>
+    <div><h2 id="dRefTitle">Black keys in every major scale</h2><p class="small" id="dRefText">The answers, round the circle of fifths. Scroll back up to be tested on them.</p></div>
     <div class="dref" id="dRefGrid"></div>
   </section>
 </div>
@@ -3712,8 +3715,8 @@ function drillRender(){
     :'Fingers going up, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'. Coming down is the same in reverse.';
   $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=!dSmart()&&dDone(k),pc=dPct(k);return '<button type="button" class="chip lv-'+lv(k)+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+', mastery '+pc+'%'+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'<i style="width:'+pc+'%"></i></button>';}).join('');
   drillBoard();
-  drillRef(!!it.set);
-  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips and the next scale comes up as soon as you let go. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.shell?'A shell keeps only the notes that define the chord: the root, the 3rd and the 7th (or the 6th). Where they go depends on the root. Roots G up to C sit low, from the G an octave and a half below middle C up to the C below middle C: left hand little finger on the root and thumb on the 7th, right hand thumb on the 3rd. Roots C sharp up to F sharp sit just above that: left hand index finger on the root and thumb on the 3rd, right hand thumb on the 7th. Either way the right thumb lands between the B flat below middle C and the E above it, where it sounds clearest. Here each note has one right key, so the right note in the wrong octave is a slip. Hold all three together; a clean pass moves to the next chord as soon as you let go. With slips you stay on it and play it again until it is clean. Show the notes puts the left hand and right hand on the picture.':it.chord?'Hold the '+dNum(it)+' notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass moves straight to the next chord as soon as you let go of the keys. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.'
+  drillRef(!!(it.set||it.shell));
+  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips and the next scale comes up as soon as you let go. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.shell?'A shell keeps only the notes that define the chord: the root, the 3rd and the 7th (or the 6th). Where they go depends on the root. Roots G up to C sit low, from the G an octave and a half below middle C up to the C below middle C: left hand little finger on the root and thumb on the 7th, right hand thumb on the 3rd. Roots C sharp up to F sharp sit just above that: left hand index finger on the root and thumb on the 3rd, right hand thumb on the 7th. Either way the right thumb lands between the B flat below middle C and the E above it, where it sounds clearest. Here each note has one right key, so the right note in the wrong octave is a slip. Hold all three together; a clean pass moves to the next chord as soon as you let go. With slips you stay on it and play it again until it is clean. Show the notes puts the left hand and right hand on the picture. Every shell is drawn out further down the page.':it.chord?'Hold the '+dNum(it)+' notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass moves straight to the next chord as soon as you let go of the keys. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.'
     :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass moves straight to the next one as soon as you let go of the keys, so your hands can stay on the piano. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.';
   drillSlots();
 }
@@ -3746,8 +3749,18 @@ function drillDone(r){
 /* the answer sheet for the black key drill: one small keyboard per scale. It is pushed below the first screenful so it cannot be read while being tested. */
 function drillRef(on){
   const ref=$('dRef');ref.hidden=!on;if(!on)return;
-  const d=DRILLS[DR.kind];
-  $('dRefGrid').innerHTML=DRILL_ORDERS.fifths.map(t=>{
+  const d=DRILLS[DR.kind],shell=!!d.shell;
+  $('dRefGrid').classList.toggle('wide',shell);ref.setAttribute('aria-label',shell?'Reference: every shell voicing':'Reference: black keys in every major scale');
+  $('dRefTitle').textContent=shell?'Every shell voicing':'Black keys in every major scale';
+  $('dRefText').textContent=shell?'The answers, in the two hand shapes. Left hand notes are in one colour, the right hand note in the other. Scroll back up to be tested on them.':'The answers, round the circle of fifths. Scroll back up to be tested on them.';
+  if(shell){
+    const q=dQuals(),fig=t=>q.map(k=>{
+      const x=drillItem(DR.kind,t+':'+k,DR.dir),lh=x.notes.filter((_,i)=>x.hands[i]==='lh'),rh=x.notes.filter((_,i)=>x.hands[i]==='rh'),nm=h=>x.names.filter((_,i)=>x.hands[i]===h).join(' ');
+      return '<figure>'+tKbSvg({T:null,lh,rh},41,65,true,false,'role="img" aria-label="'+esc(x.label+': '+x.lay)+'"').replace(/ role="img" aria-label="Keyboard showing where the notes go"/,'')+'<figcaption><b>'+esc(x.short)+'</b><br><span class="mono">LH '+esc(nm('lh'))+' · RH '+esc(nm('rh'))+'</span></figcaption></figure>';
+    }).join('');
+    $('dRefGrid').innerHTML='<p class="dgroup"><b>Roots G to C</b><br><span class="small">Left hand little finger on the root, thumb on the 7th or 6th. Right hand thumb on the 3rd.</span></p>'+[7,8,9,10,11,0].map(fig).join('')+
+      '<p class="dgroup"><b>Roots C♯ to F♯</b><br><span class="small">Left hand index finger on the root, thumb on the 3rd. Right hand thumb on the 7th or 6th.</span></p>'+[1,2,3,4,5,6].map(fig).join('');
+  }else $('dRefGrid').innerHTML=DRILL_ORDERS.fifths.map(t=>{
     const x=drillItem(DR.kind,String(t),DR.dir),pcs=x.offs.map(o=>mod(t+o,12));
     let g='<svg viewBox="0 0 70 41" role="img" aria-label="'+esc(x.label+': '+(x.names.join(', ')||'no black keys'))+'">';
     for(let i=0;i<7;i++)g+='<rect class="kw" x="'+i*10+'" y=".5" width="10" height="40"/>';
@@ -3976,7 +3989,7 @@ function init(){
   $('qscaleSel').onchange=e=>{S.qscale=+e.target.value;changed();};
   $('layoutSel').onchange=e=>{S.layout=e.target.value;stopAll();save();if(lastScore)renderScore(lastScore[0],lastScore[1]);renderPlayView();};
   $('scoreVoicingChips').onclick=e=>{const b=e.target.closest('[data-sv]');if(b){S.scoreVoicing=+b.dataset.sv;stopAll();if(lastScore)renderScore(lastScore[0],lastScore[1]);}};
-  let rz=null;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(DR.open&&DR.item)drillRef(!!DR.item.set);if(TM.open)teachRender();if(lastScore)renderScore(lastScore[0],lastScore[1]);renderPlayView();},150);});
+  let rz=null;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(DR.open&&DR.item)drillRef(!!(DR.item.set||DR.item.shell));if(TM.open)teachRender();if(lastScore)renderScore(lastScore[0],lastScore[1]);renderPlayView();},150);});
   $('refreshBtn').onclick=()=>{stopAll();update();};
   $('results').onclick=e=>{
     const p=e.target.closest('[data-play]');
