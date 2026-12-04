@@ -239,6 +239,7 @@ h2.tview{font-size:1.5rem}
 #dKeys .chip i{position:absolute;left:0;bottom:0;height:3px;background:var(--lv)}
 .lv-work{--lv:var(--warn)} .lv-learn{--lv:var(--lh)} .lv-master{--lv:var(--rh)} .lv-new{--lv:var(--line)}
 #dKeys .chip.done i{background:#fff}
+.dfocus{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;border:1.5px solid var(--warn);border-radius:10px;padding:8px 12px;font-weight:600;color:var(--warn)}
 .dboard{display:flex;flex-direction:column;gap:2px}
 .dboard h3{font:700 .82rem var(--display);margin:10px 0 2px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .drow{display:grid;grid-template-columns:minmax(84px,150px) 1fr 44px;gap:4px 10px;align-items:center;border:0;background:transparent;padding:6px 4px;border-radius:8px;text-align:left;width:100%}
@@ -561,6 +562,7 @@ h2.tview{font-size:1.5rem}
     <p class="small" id="dInstStatus" hidden></p>
   </section>
   <section class="panel" aria-label="Drill">
+    <div class="dfocus" id="dFocus" hidden><span id="dFocusText"></span><button class="chip" id="dFocusEnd" type="button">End session</button></div>
     <div class="row spread">
       <div>
         <p class="small" id="dAsk">Play this scale</p>
@@ -585,10 +587,10 @@ h2.tview{font-size:1.5rem}
   <section class="panel" id="dBoard" aria-label="Where you stand">
     <div class="row spread">
       <div><h2>Where you stand</h2><p class="small" id="dBoardSum"></p></div>
-      <button class="chip" id="dForget" type="button">Reset mastery for this drill</button>
+      <div class="row"><button class="btn" id="dFocusBtn" type="button">Focus on my weakest three</button><button class="chip" id="dForget" type="button">Reset mastery for this drill</button></div>
     </div>
     <div class="dboard" id="dBoardRows"></div>
-    <p class="small">Mastery is worked out from your first go at an item each time it comes up: no slips and a time at or under your own usual pace scores full marks, each slip or a slow go scores less, and recent goes count most. It fades if you leave an item alone, more slowly the more clean goes in a row you have had. 80% and up counts as mastered. In adaptive order the lower an item's mastery, the more often it is asked.</p>
+    <p class="small">Mastery is worked out from your first go at an item each time it comes up: no slips and a time at or under your own usual pace scores full marks, each slip or a slow go scores less, and recent goes count most. It fades if you leave an item alone, more slowly the more clean goes in a row you have had. 80% and up counts as mastered. In adaptive order the lower an item's mastery, the more often it is asked. When three items have each slipped on at least two first goes, the latest included, a focus session starts by itself: those three in turn, four rounds, then any that still slipped keep going round until they come out clean.</p>
   </section>
   <p class="small" id="dHelp"></p>
   <section class="panel" id="dRef" hidden aria-label="Reference: black keys in every major scale">
@@ -2057,6 +2059,31 @@ function drillWeights(list,cur,rec,now,recent){
     return w;
   });
 }
+/* problem areas: slipped on the first go at least twice, including the latest one, and still below "learning". Weakest first. */
+function drillProblems(list,rec,now){
+  return list.filter(k=>{const r=rec(k);return r&&r.n>=2&&r.n-r.c>=2&&!r.streak&&drillMastery(r,now)<MASTERY.learn;})
+    .sort((a,b)=>drillMastery(rec(a),now)-drillMastery(rec(b),now));
+}
+/* anything tried and not yet mastered, weakest first: what a focus session asked for by hand works on */
+function drillWeakest(list,rec,now){
+  return list.filter(k=>{const r=rec(k);return r&&r.n&&drillMastery(r,now)<MASTERY.master;})
+    .sort((a,b)=>drillMastery(rec(a),now)-drillMastery(rec(b),now));
+}
+/* a focus session: the same few items in turn, A B C A B C, for a set number of rounds.
+   After that, any that still slipped on their latest first go keep going round until they do not (or the cap is reached).
+   f = {keys, round, rounds, cap, batch, fail}. Returns the next key, or null when the session is over. */
+function focusStart(keys,rounds,cap){return {keys:keys.slice(),round:0,rounds:rounds||4,cap:cap||8,batch:[],fail:{}};}
+function focusNext(f,cur){
+  if(!f.batch.length){
+    let next;
+    if(f.round<f.rounds)next=f.keys.slice();
+    else{next=f.keys.filter(k=>f.fail[k]);if(next.length<2||f.round>=f.cap)return null;}
+    f.round++;
+    if(next.length>1&&next[0]===cur)next.push(next.shift());
+    f.batch=next;
+  }
+  return f.batch.shift();
+}
 function drillPick(list,cur,rec,now,recent,rand){
   const w=drillWeights(list,cur,rec,now,recent),sum=w.reduce((a,b)=>a+b,0);
   if(!(sum>0))return list[(list.indexOf(cur)+1)%list.length];
@@ -2064,7 +2091,7 @@ function drillPick(list,cur,rec,now,recent,rand){
   for(let i=0;i<list.length;i++){x-=w[i];if(x<0)return list[i];}
   return list[list.length-1];
 }
-if(typeof module!=='undefined')module.exports={MASTERY,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3540,7 +3567,7 @@ function teachInit(){
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY='chordVoicer.drill',DLO=53,DHI=77;
-const DR={open:false,kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
+const DR={open:false,focus:null,cool:0,fnote:'',kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
 try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals','stats'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.stats==null)DR.order='smart';if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
 if(!DRILLS[DR.kind])DR.kind='major';
 if(!['smart','fifths','chrom','shuf'].includes(DR.order))DR.order='smart';
@@ -3557,8 +3584,24 @@ const dDone=k=>!!DR.done[dId(k)];
 const dSmart=()=>DR.order==='smart';
 const dRec=k=>DR.stats[dId(k)];
 const dPct=k=>Math.round(100*drillMastery(dRec(k),Date.now()));
+const dSig=()=>DR.kind+'|'+DR.dir+'|'+dQuals().join(',');
+function focusBegin(keys,note){
+  DR.focus=focusStart(keys,4,8);DR.focus.sig=dSig();DR.focus.from={};
+  keys.forEach(k=>{DR.focus.from[k]=dPct(k);});
+  DR.fnote=note;
+}
+function focusEnd(done){
+  const f=DR.focus;DR.focus=null;DR.cool=8;
+  DR.fnote=done&&f?'Focus session done: '+f.keys.map(k=>drillItem(DR.kind,k,DR.dir).short+' '+f.from[k]+'% → '+dPct(k)+'%').join(', ')+'. ':'';
+}
 function dPickNext(){
   const list=dList();
+  if(DR.focus&&DR.focus.sig!==dSig())DR.focus=null;
+  if(!DR.focus&&dSmart()&&DR.cool<=0){
+    const p=drillProblems(list,dRec,Date.now());
+    if(p.length>=3)focusBegin(p.slice(0,3),'Problem spots found. Focus session: ');
+  }
+  if(DR.focus){const k=focusNext(DR.focus,DR.cur);if(k!=null)return k;focusEnd(true);}
   return dSmart()?drillPick(list,DR.cur,dRec,Date.now(),DR.recent):drillNext(list,DR.cur,dDone,DR.order==='shuf');
 }
 const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
@@ -3570,6 +3613,8 @@ function drillSet(k){
   const list=dList();
   const was=DR.cur;
   DR.cur=list.includes(String(k))?String(k):list[0];
+  if(DR.focus&&(DR.focus.sig!==dSig()||!DR.focus.keys.every(x=>list.includes(x))))DR.focus=null;
+  if(was!==DR.cur&&!DR.focus&&DR.cool>0)DR.cool--;
   if(was!==DR.cur){DR.recent=DR.recent.filter(x=>x!==was).concat(was).slice(-2);}
   DR.t0=performance.now();DR.pslips=0;DR.scored=false;
   DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();DR.rearm=false;
@@ -3620,6 +3665,7 @@ function drillDone(r){
     const now=Date.now(),before=dPct(DR.cur),secs=(performance.now()-DR.t0)/1000;
     const pace=drillPace(dList().filter(k=>k!==DR.cur).map(dRec));
     DR.stats[it.id]=drillLearn(DR.stats[it.id],Math.max(DR.pslips,r.slips||0),secs,pace,now);
+    if(DR.focus&&DR.focus.keys.includes(DR.cur))DR.focus.fail[DR.cur]=Math.max(DR.pslips,r.slips||0)>0;
     drillSave();
     note=' Mastery '+before+'% → '+dPct(DR.cur)+'%.';
   }
@@ -3660,6 +3706,9 @@ function drillBoard(){
     '<small>'+o.r.n+' '+(o.r.n===1?'go':'goes')+' · '+Math.round(100*o.r.c/o.r.n)+'% clean first time'+(o.r.t?' · usually '+o.r.t.toFixed(1)+' s':'')+'</small></button>';
   const sec=(l,title)=>{const a=by(l);return a.length?'<h3>'+title+'</h3>'+a.map(row).join(''):'';};
   $('dBoardRows').innerHTML=(sec('work','Needs work')+sec('learn','Learning')+sec('master','Mastered'))||'<p class="small">Nothing scored yet. Finish an item and it will show up here.</p>';
+  const f=DR.focus;$('dFocus').hidden=!f;
+  if(f)$('dFocusText').textContent='Focus session · round '+Math.max(1,f.round)+' of '+Math.max(f.rounds,f.round)+' · '+f.keys.map(k=>drillItem(DR.kind,k,DR.dir).short).join(', ');
+  $('dFocusBtn').disabled=!!f||drillWeakest(dList(),dRec,Date.now()).length<2;
 }
 function drillDot(m,on){const d=$('dKb').querySelector('.tdot[data-d="'+dFold(m)+'"]');if(d)d.classList.toggle('on',on);}
 function drillNote(midi,on){
@@ -3705,12 +3754,13 @@ function drillNote(midi,on){
 /* a clean pass moves on by itself; the countdown says when, and Start over or picking another one cancels it */
 function drillCount(text,cls){
   clearTimeout(DR.wait);
-  const next=dPickNext(),name=drillItem(DR.kind,next,DR.dir).label;
+  DR.fnote='';
+  const next=dPickNext(),note=DR.fnote,name=drillItem(DR.kind,next,DR.dir).label;
   let n=2;
   const tick=()=>{
     if(n<=0){DR.wait=null;drillSet(next);return;}
     drillMsg(text,cls);
-    $('dCount').hidden=false;$('dCount').textContent='Next: '+name+' in '+n;
+    $('dCount').hidden=false;$('dCount').textContent=note+(note?'next ':'Next: ')+name+' in '+n;
     n--;DR.wait=setTimeout(tick,1000);
   };
   tick();
@@ -3751,6 +3801,11 @@ function drillInit(){
   $('dAgain').onclick=()=>drillSet(DR.cur);
   $('dNext').onclick=()=>drillSet(dPickNext());
   $('dBoardRows').onclick=e=>{const b=e.target.closest('[data-k]');if(b){drillSet(b.dataset.k);window.scrollTo(0,0);}};
+  $('dFocusBtn').onclick=()=>{
+    const w=drillWeakest(dList(),dRec,Date.now()).slice(0,3);if(w.length<2)return;
+    focusBegin(w,'');drillSet(focusNext(DR.focus,null));window.scrollTo(0,0);
+  };
+  $('dFocusEnd').onclick=()=>{focusEnd(false);drillRender();};
   let armed=null;
   $('dForget').onclick=e=>{   /* two taps, so a stray one cannot wipe the record */
     if(!armed){e.target.textContent='Tap again to reset';armed=setTimeout(()=>{armed=null;e.target.textContent='Reset mastery for this drill';},3000);return;}
