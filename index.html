@@ -235,6 +235,19 @@ h2.tview{font-size:1.5rem}
 .dmsg.bad{color:var(--warn)}
 #dKeys .chip{min-width:44px;min-height:34px}
 #dQuals .chip{min-height:34px}
+#dKeys .chip{position:relative;overflow:hidden}
+#dKeys .chip i{position:absolute;left:0;bottom:0;height:3px;background:var(--lv)}
+.lv-work{--lv:var(--warn)} .lv-learn{--lv:var(--lh)} .lv-master{--lv:var(--rh)} .lv-new{--lv:var(--line)}
+#dKeys .chip.done i{background:#fff}
+.dboard{display:flex;flex-direction:column;gap:2px}
+.dboard h3{font:700 .82rem var(--display);margin:10px 0 2px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.drow{display:grid;grid-template-columns:minmax(84px,150px) 1fr 44px;gap:4px 10px;align-items:center;border:0;background:transparent;padding:6px 4px;border-radius:8px;text-align:left;width:100%}
+.drow:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.drow b{font:600 .95rem var(--body)}
+.drow .dbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.drow .dbar i{display:block;height:100%;background:var(--lv);border-radius:4px}
+.drow .dpct{font:500 .85rem var(--mono);text-align:right}
+.drow small{grid-column:1/-1;color:var(--muted);font-size:.78rem}
 #dRef h2{margin-bottom:2px}
 .dref{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 16px}
 .dref figure{margin:0;display:flex;flex-direction:column;gap:4px}
@@ -540,7 +553,7 @@ h2.tview{font-size:1.5rem}
   <section class="panel" aria-label="Drill settings">
     <div class="row">
       <label class="field">Drill <select id="dKind"></select></label>
-      <label class="field">Order <select id="dOrder"><option value="fifths">Circle of fifths</option><option value="chrom">Up by half steps</option><option value="shuf">Shuffled</option></select></label>
+      <label class="field">Order <select id="dOrder"><option value="smart">Adaptive: weakest most often</option><option value="fifths">Circle of fifths</option><option value="chrom">Up by half steps</option><option value="shuf">Shuffled</option></select></label>
       <label class="field" id="dDirWrap">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
       <label class="field">Sound <select id="dInstSel"></select></label>
     </div>
@@ -568,6 +581,14 @@ h2.tview{font-size:1.5rem}
     <p class="small" id="dFing" hidden></p>
     <div class="row" id="dKeys" role="group" aria-label="Pick one"></div>
     <div class="row"><button class="chip" id="dReset" type="button">Clear the ticks</button></div>
+  </section>
+  <section class="panel" id="dBoard" aria-label="Where you stand">
+    <div class="row spread">
+      <div><h2>Where you stand</h2><p class="small" id="dBoardSum"></p></div>
+      <button class="chip" id="dForget" type="button">Reset mastery for this drill</button>
+    </div>
+    <div class="dboard" id="dBoardRows"></div>
+    <p class="small">Mastery is worked out from your first go at an item each time it comes up: no slips and a time at or under your own usual pace scores full marks, each slip or a slow go scores less, and recent goes count most. It fades if you leave an item alone, more slowly the more clean goes in a row you have had. 80% and up counts as mastered. In adaptive order the lower an item's mastery, the more often it is asked.</p>
   </section>
   <p class="small" id="dHelp"></p>
   <section class="panel" id="dRef" hidden aria-label="Reference: black keys in every major scale">
@@ -1982,7 +2003,68 @@ function drillNext(list,cur,done,shuffle){
   for(let k=1;k<=list.length;k++){const t=list[(at+k)%list.length];if(!done(t))return t;}
   return list[(at+1)%list.length];
 }
-if(typeof module!=='undefined')module.exports={DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+/* ---------- mastery: a number per drill item, and a way of asking for the weak ones more often ----------
+   Only the first go at an item each time it comes up is scored; the repeat after a slip is practice, not evidence.
+     score of one go   q = accuracy x speed
+       accuracy          = 1 / (1 + slips)
+       speed             = pace / time, kept between 0.5 and 1, where pace is your own median time in this drill
+     mastery           M <- M + 0.35 (q - M), starting from 0, so it takes about four quick clean goes to pass 0.8
+     what is left of it  E = M x 2^(-days since last go / half life), half life = 2 days doubling with each clean go in a row, up to 64
+     how often it comes  weight = (1 - E)^2 + 0.04, never twice running, less likely if it was one of the last two
+     new items           two at a time in teaching order, and mostly held back while four or more items are below 0.4 */
+const MASTERY={rate:.35,master:.8,learn:.4,floor:.04,newAtOnce:2,newWeight:.6,newWeightBusy:.12,weakLimit:4,maxTime:60};
+function drillScore(slips,time,pace){
+  const acc=1/(1+Math.max(0,slips||0));
+  const speed=time>0&&pace>0?clamp(pace/time,.5,1):1;
+  return acc*speed;
+}
+function drillLearn(rec,slips,time,pace,now){
+  const r=rec?Object.assign({},rec):{n:0,c:0,m:0,t:0,streak:0,last:0};
+  const timed=time>0&&time<=MASTERY.maxTime,q=drillScore(slips,timed?time:0,pace);
+  r.m=r.m+MASTERY.rate*(q-r.m);
+  if(timed)r.t=r.t?r.t+.35*(time-r.t):time;
+  r.n++;if(!slips){r.c++;r.streak++;}else r.streak=0;
+  r.last=now;
+  return r;
+}
+function drillMastery(rec,now){
+  if(!rec||!rec.n)return 0;
+  const days=Math.max(0,(now-rec.last)/864e5),half=2*Math.pow(2,Math.min(rec.streak||0,5));
+  return rec.m*Math.pow(2,-days/half);
+}
+function drillLevel(rec,now){
+  if(!rec||!rec.n)return 'new';
+  const e=drillMastery(rec,now);
+  return e>=MASTERY.master?'master':e>=MASTERY.learn?'learn':'work';
+}
+function drillPace(recs){
+  const ts=recs.filter(r=>r&&r.t>0).map(r=>r.t).sort((a,b)=>a-b);
+  if(ts.length<4)return 0;
+  const h=ts.length>>1;return ts.length%2?ts[h]:(ts[h-1]+ts[h])/2;
+}
+/* list: keys in teaching order. rec(key) gives the record or nothing. recent: the keys asked just before cur. rand: 0..1 */
+function drillWeights(list,cur,rec,now,recent){
+  /* with four or more items still below "learning", new ones are held back so the weak ones get the turns */
+  const weak=list.filter(k=>{const r=rec(k);return r&&r.n&&drillMastery(r,now)<MASTERY.learn;}).length;
+  const nw=weak>=MASTERY.weakLimit?MASTERY.newWeightBusy:MASTERY.newWeight;
+  let fresh=0;
+  return list.map(k=>{
+    if(k===cur&&list.length>1)return 0;
+    const r=rec(k);let w;
+    if(!r||!r.n){fresh++;w=fresh<=MASTERY.newAtOnce?nw:0;}   /* new ones are fed in a couple at a time, in teaching order */
+    else{const e=drillMastery(r,now);w=(1-e)*(1-e)+MASTERY.floor;}
+    if(recent&&recent.includes(k))w*=.3;
+    return w;
+  });
+}
+function drillPick(list,cur,rec,now,recent,rand){
+  const w=drillWeights(list,cur,rec,now,recent),sum=w.reduce((a,b)=>a+b,0);
+  if(!(sum>0))return list[(list.indexOf(cur)+1)%list.length];
+  let x=(rand==null?Math.random():rand)*sum;
+  for(let i=0;i<list.length;i++){x-=w[i];if(x<0)return list[i];}
+  return list[list.length-1];
+}
+if(typeof module!=='undefined')module.exports={MASTERY,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3458,19 +3540,27 @@ function teachInit(){
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY='chordVoicer.drill',DLO=53,DHI=77;
-const DR={open:false,kind:'major',order:'fifths',dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
-try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
+const DR={open:false,kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
+try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals','stats'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.stats==null)DR.order='smart';if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
 if(!DRILLS[DR.kind])DR.kind='major';
-if(!['fifths','chrom','shuf'].includes(DR.order))DR.order='fifths';
+if(!['smart','fifths','chrom','shuf'].includes(DR.order))DR.order='smart';
+if(typeof DR.stats!=='object'||!DR.stats)DR.stats={};
 if(DR.dir!=='updown')DR.dir='up';
 if(typeof DR.done!=='object'||!DR.done)DR.done={};
 if(typeof DR.quals!=='object'||!DR.quals)DR.quals={};
-function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,cur:DR.cur,quals:DR.quals}));}catch(e){}}
+function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,cur:DR.cur,quals:DR.quals,stats:DR.stats}));}catch(e){}}
 const dChord=()=>!!DRILLS[DR.kind].chord;
 const dQuals=()=>drillQuals(DR.kind,DR.quals[DR.kind]);
 const dList=()=>drillKeys(DR.kind,DR.order,dQuals());
 const dId=k=>drillItem(DR.kind,k,DR.dir).id;
 const dDone=k=>!!DR.done[dId(k)];
+const dSmart=()=>DR.order==='smart';
+const dRec=k=>DR.stats[dId(k)];
+const dPct=k=>Math.round(100*drillMastery(dRec(k),Date.now()));
+function dPickNext(){
+  const list=dList();
+  return dSmart()?drillPick(list,DR.cur,dRec,Date.now(),DR.recent):drillNext(list,DR.cur,dDone,DR.order==='shuf');
+}
 const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
 function dFold(m){if(m>=DLO&&m<=DHI)return m;let x=m;while(x<DLO)x+=12;while(x>DHI)x-=12;return x;}
 function drillQuiet(){clearTimeout(DR.wait);DR.wait=null;clearTimeout(DR.settle);DR.settle=null;$('dCount').hidden=true;DR.hear.forEach(clearTimeout);DR.hear=[];}
@@ -3478,7 +3568,10 @@ function drillMsg(t,cls){const el=$('dMsg');el.textContent=t;el.className='dmsg'
 function drillSet(k){
   drillQuiet();
   const list=dList();
+  const was=DR.cur;
   DR.cur=list.includes(String(k))?String(k):list[0];
+  if(was!==DR.cur){DR.recent=DR.recent.filter(x=>x!==was).concat(was).slice(-2);}
+  DR.t0=performance.now();DR.pslips=0;DR.scored=false;
   DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();DR.rearm=false;
   DR.latch.forEach(m=>DR.held.delete(m));DR.latch.clear();
   drillSave();drillRender();
@@ -3499,7 +3592,9 @@ function drillRender(){
   const it=DR.item,d=DRILLS[DR.kind],list=dList(),n=list.filter(dDone).length,q=dQuals();
   $('dAsk').textContent=it.set?'Press the black keys in this scale, in any order':it.chord?'Play this chord, all three notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
   $('dName').textContent=it.label;
-  $('dProg').textContent=n+' of '+list.length+' clean';
+  const now=Date.now(),lv=k=>drillLevel(dRec(k),now);
+  $('dProg').textContent=dSmart()?list.filter(k=>lv(k)==='master').length+' of '+list.length+' mastered':n+' of '+list.length+' clean';
+  $('dReset').hidden=dSmart();
   $('dDirWrap').hidden=!!(d.chord||d.set);$('dQualWrap').hidden=!d.chord;
   if(d.chord)$('dQuals').innerHTML=Object.keys(d.variants).map(k=>'<button type="button" class="chip tog" data-q="'+k+'" aria-pressed="'+q.includes(k)+'">'+esc(d.variants[k].name)+'</button>').join('');
   $('dShow').setAttribute('aria-pressed',String(DR.show));$('dShow').textContent=DR.show?'Hide the notes':'Show the notes';
@@ -3509,7 +3604,8 @@ function drillRender(){
   const f=$('dFing'),sp=x=>'<span class="mono">'+x.split('').join(' ')+'</span>';f.hidden=!(DR.show&&it.fing);
   if(it.fing)f.innerHTML=it.chord?'Fingers in root position, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'.'
     :'Fingers going up, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'. Coming down is the same in reverse.';
-  $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=dDone(k);return '<button type="button" class="chip'+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'</button>';}).join('');
+  $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=!dSmart()&&dDone(k),pc=dPct(k);return '<button type="button" class="chip lv-'+lv(k)+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+', mastery '+pc+'%'+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'<i style="width:'+pc+'%"></i></button>';}).join('');
+  drillBoard();
   drillRef(!!it.set);
   $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips for a tick and a two second countdown to the next scale. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.chord?'Hold the three notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass gets a tick and a two second countdown to the next chord. If you finish with slips you stay on it and play it again until it is clean. Start over cancels the countdown; Next skips ahead.'
     :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass gets a tick and a two second countdown to the next one, so your hands can stay on the piano. If you finish with slips you stay on it and play it again until it is clean. Start over cancels the countdown; Next skips ahead.';
@@ -3518,17 +3614,27 @@ function drillRender(){
 function drillDone(r){
   const it=DR.item,slipsText=n=>n+' slip'+(n>1?'s':'');
   const how=it.set?'':it.chord?', '+INVERSIONS[r.inv]:', every note in order';
+  let note='';
+  if(!DR.scored){     /* the first go since it came up is the one that counts towards mastery */
+    DR.scored=true;
+    const now=Date.now(),before=dPct(DR.cur),secs=(performance.now()-DR.t0)/1000;
+    const pace=drillPace(dList().filter(k=>k!==DR.cur).map(dRec));
+    DR.stats[it.id]=drillLearn(DR.stats[it.id],Math.max(DR.pslips,r.slips||0),secs,pace,now);
+    drillSave();
+    note=' Mastery '+before+'% → '+dPct(DR.cur)+'%.';
+  }
   if(r.clean){
     DR.done[it.id]=1;drillSave();
-    const list=dList(),all=list.every(dDone);
+    const list=dList(),all=!dSmart()&&list.every(dDone);
     drillRender();
-    drillCount((it.set?'Correct. '+it.label+' has '+it.names.join(', ')+'.':'Correct. That was '+it.label+how+'.')+(all?' That is all '+list.length+'.':''),'good');
+    drillCount((it.set?'Correct. '+it.label+' has '+it.names.join(', ')+'.':'Correct. That was '+it.label+how+'.')+note+(all?' That is all '+list.length+'.':''),'good');
     return;
   }
+  drillBoard();
   /* finished, but not clean: stay here until it is. The next attempt starts from nothing. */
   drillSlots();DR.rearm=true;
   DR.latch.forEach(m=>{DR.held.delete(m);drillDot(m,false);});DR.latch.clear();
-  drillMsg((it.set?'You found them all, with ':it.chord?'That is '+it.label+how+', after ':'You got through '+it.label+' with ')+slipsText(r.slips)+'. '+(it.set?'Press them again with no wrong keys to move on.':it.chord?'Let go and play it again clean to move on.':'Play it again clean to move on.'),'bad');
+  drillMsg((it.set?'You found them all, with ':it.chord?'That is '+it.label+how+', after ':'You got through '+it.label+' with ')+slipsText(r.slips)+'. '+(it.set?'Press them again with no wrong keys to move on.':it.chord?'Let go and play it again clean to move on.':'Play it again clean to move on.')+note,'bad');
 }
 /* the answer sheet for the black key drill: one small keyboard per scale. It is pushed below the first screenful so it cannot be read while being tested. */
 function drillRef(on){
@@ -3545,6 +3651,16 @@ function drillRef(on){
   const top=ref.getBoundingClientRect().top+window.scrollY;
   ref.style.marginTop=Math.max(0,Math.ceil(window.innerHeight+8-top))+'px';
 }
+/* the scoreboard: weakest first, so the top of the list is what to work on */
+function drillBoard(){
+  const list=dList(),now=Date.now(),rows=list.map(k=>({k,r:dRec(k),e:drillMastery(dRec(k),now),lv:drillLevel(dRec(k),now),x:drillItem(DR.kind,k,DR.dir)}));
+  const by=l=>rows.filter(o=>o.lv===l).sort((a,b)=>a.e-b.e),cnt=l=>rows.filter(o=>o.lv===l).length;
+  $('dBoardSum').textContent=cnt('master')+' mastered · '+cnt('learn')+' learning · '+cnt('work')+' need work · '+cnt('new')+' not tried yet';
+  const row=o=>'<button type="button" class="drow lv-'+o.lv+'" data-k="'+o.k+'"><b>'+esc(o.x.label)+'</b><span class="dbar"><i style="width:'+Math.round(o.e*100)+'%"></i></span><span class="dpct">'+Math.round(o.e*100)+'%</span>'+
+    '<small>'+o.r.n+' '+(o.r.n===1?'go':'goes')+' · '+Math.round(100*o.r.c/o.r.n)+'% clean first time'+(o.r.t?' · usually '+o.r.t.toFixed(1)+' s':'')+'</small></button>';
+  const sec=(l,title)=>{const a=by(l);return a.length?'<h3>'+title+'</h3>'+a.map(row).join(''):'';};
+  $('dBoardRows').innerHTML=(sec('work','Needs work')+sec('learn','Learning')+sec('master','Mastered'))||'<p class="small">Nothing scored yet. Finish an item and it will show up here.</p>';
+}
 function drillDot(m,on){const d=$('dKb').querySelector('.tdot[data-d="'+dFold(m)+'"]');if(d)d.classList.toggle('on',on);}
 function drillNote(midi,on){
   if(on)DR.held.add(midi);else DR.held.delete(midi);
@@ -3559,7 +3675,7 @@ function drillNote(midi,on){
   }
   if(it.set){
     if(!on)return;
-    r=drillSetFeed(it,DR.st,midi);
+    r=drillSetFeed(it,DR.st,midi);if(r.type==='slip')DR.pslips++;
     if(r.type==='ignore')return;
     if(r.type==='slip')drillMsg(pcName(r.pc,makeKey(it.tonic,'major'))+' is not in '+it.label+'.','bad');
     else drillMsg('Yes, '+it.names[r.i]+'.'+(DR.st.slips?' '+slipsText(DR.st.slips)+' so far.':''));
@@ -3570,14 +3686,14 @@ function drillNote(midi,on){
     drillSlots();return;
   }
   if(it.chord){
-    r=drillChordFeed(it,DR.st,Array.from(DR.held),on?midi:null);
+    r=drillChordFeed(it,DR.st,Array.from(DR.held),on?midi:null);if(r.type==='slip')DR.pslips++;
     if(r.type==='ignore'){if(!DR.st.done)drillSlots();return;}
     if(r.type==='ok')drillMsg(r.n+' of '+it.offs.length+' down. Keep holding.');
     else if(r.type==='slip')drillMsg(pcName(r.pc,flat)+' is not in '+it.label+'. Lift it.','bad');
     else if(r.type==='hold')drillMsg('Lift the note that does not belong.','bad');
   }else{
     if(!on)return;
-    r=drillFeed(it,DR.st,midi);
+    r=drillFeed(it,DR.st,midi);if(r.type==='slip')DR.pslips++;
     if(r.type==='ignore')return;
     if(r.type==='ok')drillMsg(DR.st.slips?'Keep going. '+slipsText(DR.st.slips)+' so far.':'Good. Keep going.');
     else if(r.type==='restart')drillMsg('Back on '+it.names[0]+'. Fresh attempt.');
@@ -3589,7 +3705,7 @@ function drillNote(midi,on){
 /* a clean pass moves on by itself; the countdown says when, and Start over or picking another one cancels it */
 function drillCount(text,cls){
   clearTimeout(DR.wait);
-  const next=drillNext(dList(),DR.cur,dDone,DR.order==='shuf'),name=drillItem(DR.kind,next,DR.dir).label;
+  const next=dPickNext(),name=drillItem(DR.kind,next,DR.dir).label;
   let n=2;
   const tick=()=>{
     if(n<=0){DR.wait=null;drillSet(next);return;}
@@ -3633,7 +3749,14 @@ function drillInit(){
   $('dShow').onclick=()=>{DR.show=!DR.show;drillSave();drillRender();};
   $('dHear').onclick=drillHear;
   $('dAgain').onclick=()=>drillSet(DR.cur);
-  $('dNext').onclick=()=>drillSet(drillNext(dList(),DR.cur,dDone,DR.order==='shuf'));
+  $('dNext').onclick=()=>drillSet(dPickNext());
+  $('dBoardRows').onclick=e=>{const b=e.target.closest('[data-k]');if(b){drillSet(b.dataset.k);window.scrollTo(0,0);}};
+  let armed=null;
+  $('dForget').onclick=e=>{   /* two taps, so a stray one cannot wipe the record */
+    if(!armed){e.target.textContent='Tap again to reset';armed=setTimeout(()=>{armed=null;e.target.textContent='Reset mastery for this drill';},3000);return;}
+    clearTimeout(armed);armed=null;e.target.textContent='Reset mastery for this drill';
+    dList().forEach(k=>{delete DR.stats[dId(k)];});drillSave();drillRender();
+  };
   $('dKeys').onclick=e=>{const b=e.target.closest('[data-k]');if(b)drillSet(b.dataset.k);};
   $('dReset').onclick=()=>{dList().forEach(k=>{delete DR.done[dId(k)];});drillSave();drillRender();};
   const kb=$('dKb'),dp=new Map();
