@@ -1912,10 +1912,17 @@ const TRIADS={
   sus4:{name:'Sus4',word:'sus4',sym:'sus4',steps:[0,5,7],letters:[0,3,4],root:MAJ_TONIC},
   sus2:{name:'Sus2',word:'sus2',sym:'sus2',steps:[0,2,7],letters:[0,1,4],root:MAJ_TONIC}
 };
+const SEVENTHS={
+  maj7:{name:'Major 7',word:'major 7th',sym:'maj7',steps:[0,4,7,11],letters:[0,2,4,6],root:MAJ_TONIC},
+  min7:{name:'Minor 7',word:'minor 7th',sym:'m7',steps:[0,3,7,10],letters:[0,2,4,6],root:MIN_TONIC},
+  dom7:{name:'Dominant 7',word:'dominant 7th',sym:'7',steps:[0,4,7,10],letters:[0,2,4,6],root:MAJ_TONIC},
+  hdim:{name:'Half-diminished',word:'half-diminished 7th',sym:'ø7',steps:[0,3,6,10],letters:[0,2,4,6],root:SHARP}
+};
 const DRILLS={
   major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ},
   blacks:{name:'Black keys in each major scale',noun:'scale',set:true,steps:[0,2,4,5,7,9,11],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t]},
-  triads:{name:'Three note chords',noun:'chord',chord:true,variants:TRIADS,defaults:['maj','min'],fing:['135','531']}
+  triads:{name:'Three note chords',noun:'chord',chord:true,variants:TRIADS,defaults:['maj','min'],fing:['135','531']},
+  sevenths:{name:'Seventh chords',noun:'chord',chord:true,variants:SEVENTHS,defaults:['maj7','min7'],fing:['1235','5321']}
 };
 const DRILL_ORDERS={fifths:[0,7,2,9,4,11,6,1,8,3,10,5],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const ORDINALS=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
@@ -2096,7 +2103,7 @@ function drillPick(list,cur,rec,now,recent,rand,bias){
   for(let i=0;i<list.length;i++){x-=w[i];if(x<0)return list[i];}
   return list[list.length-1];
 }
-if(typeof module!=='undefined')module.exports={drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={SEVENTHS,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3586,6 +3593,7 @@ const dQuals=()=>drillQuals(DR.kind,DR.quals[DR.kind]);
 const dList=()=>drillKeys(DR.kind,DR.order,dQuals());
 const dId=k=>drillItem(DR.kind,k,DR.dir).id;
 const dDone=k=>!!DR.done[dId(k)];
+const dNum=it=>['','one','two','three','four','five'][it.offs.length]||it.offs.length;
 const dSmart=()=>DR.order==='smart';
 const dRec=k=>DR.stats[dId(k)];
 const dPct=k=>Math.round(100*drillMastery(dRec(k),Date.now()));
@@ -3626,7 +3634,7 @@ function drillSet(k,last){
   DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();DR.rearm=false;
   DR.latch.forEach(m=>DR.held.delete(m));DR.latch.clear();
   drillSave();drillRender();
-  drillMsg(DR.item.set?'Listening. Press every black key that belongs to '+DR.item.label+', in any order or all at once.':DR.item.chord?'Listening. Hold all three notes of '+DR.item.label+' together. Any octave, any inversion.':'Listening. Start on '+DR.item.names[0]+', any octave.');
+  drillMsg(DR.item.set?'Listening. Press every black key that belongs to '+DR.item.label+', in any order or all at once.':DR.item.chord?'Listening. Hold all '+dNum(DR.item)+' notes of '+DR.item.label+' together. Any octave, any inversion.':'Listening. Start on '+DR.item.names[0]+', any octave.');
 }
 function drillSlots(){
   const it=DR.item,st=DR.st;
@@ -3641,7 +3649,7 @@ function drillSlots(){
 }
 function drillRender(){
   const it=DR.item,d=DRILLS[DR.kind],list=dList(),n=list.filter(dDone).length,q=dQuals();
-  $('dAsk').textContent=it.set?'Press the black keys in this scale, in any order':it.chord?'Play this chord, all three notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
+  $('dAsk').textContent=it.set?'Press the black keys in this scale, in any order':it.chord?'Play this chord, all '+dNum(it)+' notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
   $('dName').textContent=it.label;
   const now=Date.now(),lv=k=>drillLevel(dRec(k),now);
   $('dProg').textContent=dSmart()?list.filter(k=>lv(k)==='master').length+' of '+list.length+' mastered':n+' of '+list.length+' clean';
@@ -3658,7 +3666,7 @@ function drillRender(){
   $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=!dSmart()&&dDone(k),pc=dPct(k);return '<button type="button" class="chip lv-'+lv(k)+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+', mastery '+pc+'%'+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'<i style="width:'+pc+'%"></i></button>';}).join('');
   drillBoard();
   drillRef(!!it.set);
-  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips and the next scale comes up as soon as you let go. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.chord?'Hold the three notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass moves straight to the next chord as soon as you let go of the keys. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.'
+  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips and the next scale comes up as soon as you let go. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.chord?'Hold the '+dNum(it)+' notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass moves straight to the next chord as soon as you let go of the keys. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.'
     :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass moves straight to the next one as soon as you let go of the keys, so your hands can stay on the piano. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.';
   drillSlots();
 }
