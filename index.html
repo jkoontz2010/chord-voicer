@@ -1918,11 +1918,32 @@ const SEVENTHS={
   dom7:{name:'Dominant 7',word:'dominant 7th',sym:'7',steps:[0,4,7,10],letters:[0,2,4,6],root:MAJ_TONIC},
   hdim:{name:'Half-diminished',word:'half-diminished 7th',sym:'ø7',steps:[0,3,6,10],letters:[0,2,4,6],root:SHARP}
 };
+/* shells: root, 3rd and 7th (or 6th) only, each at a set place on the piano. third and top are half steps above the root. */
+const SHELLS={
+  maj7:{name:'Major 7',word:'major 7th',sym:'maj7',third:4,top:11,topName:'7th',topLetter:6,root:MAJ_TONIC},
+  dom7:{name:'Dominant 7',word:'dominant 7th',sym:'7',third:4,top:10,topName:'7th',topLetter:6,root:MAJ_TONIC},
+  min7:{name:'Minor 7',word:'minor 7th',sym:'m7',third:3,top:10,topName:'7th',topLetter:6,root:MIN_TONIC},
+  six:{name:'Major 6',word:'major 6th',sym:'6',third:4,top:9,topName:'6th',topLetter:5,root:MAJ_TONIC},
+  m6:{name:'Minor 6',word:'minor 6th',sym:'m6',third:3,top:9,topName:'6th',topLetter:5,root:MIN_TONIC}
+};
+/* Where a shell sits. Roots G to C go low (G2 to C3): left hand little finger on the root and thumb on the 7th, right hand thumb on the 3rd.
+   Roots C sharp to F sharp go just above (C♯3 to F♯3): left hand index on the root and thumb on the 3rd, right hand thumb on the 7th.
+   Either way the right hand thumb lands between the B flat below middle C and the E above it, where the note sounds clearest. */
+function shellVoicing(tonic,c){
+  const pc=mod(tonic,12),low=pc>=7||pc===0,root=pc>=7?36+pc:48+pc;
+  const third={midi:root+c.third+(low?12:0),role:'3rd',letter:2},top={midi:root+c.top,role:c.topName,letter:c.topLetter};
+  const lh=low?top:third,rh=low?third:top;
+  return {low,parts:[{midi:root,role:'root',letter:0,hand:'lh',finger:low?'little finger':'index finger'},
+    Object.assign({hand:'lh',finger:'thumb'},lh),Object.assign({hand:'rh',finger:'thumb'},rh)]};
+}
+/* a note name with its octave number; C flat is counted in the octave of the C above it */
+const nameOct=(nm,m)=>nm+(Math.floor(m/12)-1+(nm[0]==='C'&&mod(m,12)===11?1:nm[0]==='B'&&mod(m,12)===0?-1:0));
 const DRILLS={
   major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ},
   blacks:{name:'Black keys in each major scale',noun:'scale',set:true,steps:[0,2,4,5,7,9,11],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t]},
   triads:{name:'Three note chords',noun:'chord',chord:true,variants:TRIADS,defaults:['maj','min'],fing:['135','531']},
-  sevenths:{name:'Seventh chords',noun:'chord',chord:true,variants:SEVENTHS,defaults:['maj7','min7'],fing:['1235','5321']}
+  sevenths:{name:'Seventh chords',noun:'chord',chord:true,variants:SEVENTHS,defaults:['maj7','min7'],fing:['1235','5321']},
+  shells:{name:'Shell voicings',noun:'shell',chord:true,shell:true,variants:SHELLS,defaults:['maj7','dom7','min7'],range:[41,67]}
 };
 const DRILL_ORDERS={fifths:[0,7,2,9,4,11,6,1,8,3,10,5],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const ORDINALS=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
@@ -1955,6 +1976,14 @@ function drillItem(kind,key,dir){
   const d=DRILLS[kind],parts=String(key).split(':'),tonic=mod(+parts[0]||0,12);
   if(d.chord){
     const c=d.variants[parts[1]]||d.variants[d.defaults[0]],q=d.variants[parts[1]]?parts[1]:d.defaults[0],root=c.root[tonic];
+    if(d.shell){   /* three exact keys, lowest first */
+      const v=shellVoicing(tonic,c),ps=v.parts,steps=ps.map(x=>x.midi-ps[0].midi),nm=drillLetters(root,tonic,steps,ps.map(x=>x.letter));
+      const lh=ps.filter(x=>x.hand==='lh'),rh=ps.filter(x=>x.hand==='rh'),nOf=x=>nm[ps.indexOf(x)];
+      return {id:kind+':'+tonic+':'+q,key:tonic+':'+q,kind,tonic,chord:true,shell:true,low:v.low,label:root+' '+c.word,short:root+c.sym,noun:d.noun,offs:steps,
+        notes:ps.map(x=>x.midi),roles:ps.map(x=>x.role),hands:ps.map(x=>x.hand),names:nm,deg:steps.map((_,i)=>i),turn:0,fing:null,
+        lay:nm[0]+' and '+nOf(lh[1])+' in the left hand, '+nOf(rh[0])+' in the right',
+        tip:'Left hand: '+ps[0].finger+' on the root '+nameOct(nm[0],ps[0].midi)+', thumb on the '+lh[1].role+' '+nameOct(nOf(lh[1]),lh[1].midi)+'. Right hand: thumb on the '+rh[0].role+' '+nameOct(nOf(rh[0]),rh[0].midi)+'.'};
+    }
     return {id:kind+':'+tonic+':'+q,key:tonic+':'+q,kind,tonic,chord:true,label:root+' '+c.word,short:root+c.sym,noun:d.noun,offs:c.steps.slice(),names:drillLetters(root,tonic,c.steps,c.letters),deg:c.steps.map((_,i)=>i),turn:0,fing:d.fing};
   }
   if(d.set){
@@ -1990,6 +2019,21 @@ function drillChordFeed(item,st,held,midi){
   if(hp.some(p=>!pcs.includes(p)))return {type:'hold'};
   const n=st.have.filter(Boolean).length;
   if(n===pcs.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:pcs.indexOf(mod(Math.min.apply(null,held),12))};}
+  return {type:midi==null?'ignore':'ok',n};
+}
+/* shells: the same idea, but each note has one right key. The right note in the wrong octave is a slip too, and says which note it was meant to be. */
+function drillShellFeed(item,st,held,midi){
+  if(st.done)return {type:'ignore'};
+  const want=item.notes;
+  st.have=want.map(n=>held.includes(n));
+  if(midi!=null&&!want.includes(midi)){
+    st.slips++;
+    const i=want.findIndex(n=>mod(n,12)===mod(midi,12));
+    return {type:'slip',pc:mod(midi,12),octave:i>=0,i,up:i>=0&&want[i]>midi};
+  }
+  if(held.some(m=>!want.includes(m)))return {type:'hold'};
+  const n=st.have.filter(Boolean).length;
+  if(n===want.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:0};}
   return {type:midi==null?'ignore':'ok',n};
 }
 /* sets: every wanted note has to be pressed, in any order or all at once. Other black keys are slips; white keys are not part of the question.
@@ -2103,7 +2147,7 @@ function drillPick(list,cur,rec,now,recent,rand,bias){
   for(let i=0;i<list.length;i++){x-=w[i];if(x<0)return list[i];}
   return list[list.length-1];
 }
-if(typeof module!=='undefined')module.exports={SEVENTHS,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3618,7 +3662,9 @@ function dPickNext(){
   return dSmart()?drillPick(list,DR.cur,dRec,Date.now(),DR.recent,null,k=>drillEase(drillItem(DR.kind,k,DR.dir))):drillNext(list,DR.cur,dDone,DR.order==='shuf');
 }
 const dBase=t=>t<=5?60+t:48+t;            /* where the picture shows it; you can play it anywhere */
-function dFold(m){if(m>=DLO&&m<=DHI)return m;let x=m;while(x<DLO)x+=12;while(x>DHI)x-=12;return x;}
+const dRange=()=>DRILLS[DR.kind].range||[DLO,DHI];
+function dFold(m){const lo=dRange()[0],hi=dRange()[1];if((m>=lo&&m<=hi)||DRILLS[DR.kind].shell)return m;let x=m;while(x<lo)x+=12;while(x>hi)x-=12;return x;}   /* a shell is asked for at exact keys, so nothing is folded */
+const dNotes=it=>it.notes||it.offs.map(o=>dBase(it.tonic)+o);
 function drillQuiet(){DR.go=null;clearTimeout(DR.wait);DR.wait=null;clearTimeout(DR.settle);DR.settle=null;$('dCount').hidden=true;DR.hear.forEach(clearTimeout);DR.hear=[];}
 function drillMsg(t,cls){const el=$('dMsg');el.textContent=t;el.className='dmsg'+(cls?' '+cls:'');}
 function drillSet(k,last){
@@ -3634,7 +3680,7 @@ function drillSet(k,last){
   DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();DR.rearm=false;
   DR.latch.forEach(m=>DR.held.delete(m));DR.latch.clear();
   drillSave();drillRender();
-  drillMsg(DR.item.set?'Listening. Press every black key that belongs to '+DR.item.label+', in any order or all at once.':DR.item.chord?'Listening. Hold all '+dNum(DR.item)+' notes of '+DR.item.label+' together. Any octave, any inversion.':'Listening. Start on '+DR.item.names[0]+', any octave.');
+  drillMsg(DR.item.set?'Listening. Press every black key that belongs to '+DR.item.label+', in any order or all at once.':DR.item.shell?'Listening. Hold the three notes of the '+DR.item.label+' shell together, each in its own place. The root goes in the left hand, '+nameOct(DR.item.names[0],DR.item.notes[0])+'.':DR.item.chord?'Listening. Hold all '+dNum(DR.item)+' notes of '+DR.item.label+' together. Any octave, any inversion.':'Listening. Start on '+DR.item.names[0]+', any octave.');
 }
 function drillSlots(){
   const it=DR.item,st=DR.st;
@@ -3649,7 +3695,7 @@ function drillSlots(){
 }
 function drillRender(){
   const it=DR.item,d=DRILLS[DR.kind],list=dList(),n=list.filter(dDone).length,q=dQuals();
-  $('dAsk').textContent=it.set?'Press the black keys in this scale, in any order':it.chord?'Play this chord, all '+dNum(it)+' notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
+  $('dAsk').textContent=it.set?'Press the black keys in this scale, in any order':it.shell?'Play the shell of this chord: root and one note in the left hand, one note in the right':it.chord?'Play this chord, all '+dNum(it)+' notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
   $('dName').textContent=it.label;
   const now=Date.now(),lv=k=>drillLevel(dRec(k),now);
   $('dProg').textContent=dSmart()?list.filter(k=>lv(k)==='master').length+' of '+list.length+' mastered':n+' of '+list.length+' clean';
@@ -3657,22 +3703,23 @@ function drillRender(){
   $('dDirWrap').hidden=!!(d.chord||d.set);$('dQualWrap').hidden=!d.chord;
   if(d.chord)$('dQuals').innerHTML=Object.keys(d.variants).map(k=>'<button type="button" class="chip tog" data-q="'+k+'" aria-pressed="'+q.includes(k)+'">'+esc(d.variants[k].name)+'</button>').join('');
   $('dShow').setAttribute('aria-pressed',String(DR.show));$('dShow').textContent=DR.show?'Hide the notes':'Show the notes';
-  const base=dBase(it.tonic),v={T:null,lh:[],rh:DR.show?it.offs.map(s=>base+s):[]};
-  $('dKb').innerHTML=tKbSvg(v,DLO,DHI,true,false);
+  const ns=dNotes(it),v={T:null,lh:DR.show&&it.shell?ns.filter((_,i)=>it.hands[i]==='lh'):[],rh:DR.show?ns.filter((_,i)=>!it.shell||it.hands[i]==='rh'):[]};
+  $('dKb').innerHTML=tKbSvg(v,dRange()[0],dRange()[1],true,false);
   DR.held.forEach(m=>drillDot(m,true));
-  const f=$('dFing'),sp=x=>'<span class="mono">'+x.split('').join(' ')+'</span>';f.hidden=!(DR.show&&it.fing);
-  if(it.fing)f.innerHTML=it.chord?'Fingers in root position, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'.'
+  const f=$('dFing'),sp=x=>'<span class="mono">'+x.split('').join(' ')+'</span>';f.hidden=!(DR.show&&(it.fing||it.tip));
+  if(it.tip)f.textContent=it.tip;
+  else if(it.fing)f.innerHTML=it.chord?'Fingers in root position, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'.'
     :'Fingers going up, 1 is the thumb. Right hand '+sp(it.fing[0])+' · left hand '+sp(it.fing[1])+'. Coming down is the same in reverse.';
   $('dKeys').innerHTML=list.map(k=>{const x=drillItem(DR.kind,k,DR.dir),dn=!dSmart()&&dDone(k),pc=dPct(k);return '<button type="button" class="chip lv-'+lv(k)+(dn?' done':'')+'" data-k="'+k+'"'+(k===DR.cur?' aria-current="true"':'')+' aria-label="'+esc(x.label)+', mastery '+pc+'%'+(dn?', done':'')+'">'+esc(x.short)+(dn?' ✓':'')+'<i style="width:'+pc+'%"></i></button>';}).join('');
   drillBoard();
   drillRef(!!it.set);
-  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips and the next scale comes up as soon as you let go. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.chord?'Hold the '+dNum(it)+' notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass moves straight to the next chord as soon as you let go of the keys. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.'
+  $('dHelp').textContent=it.set?'Press each black key that belongs to the scale, in any octave. Order does not matter, and pressing them all at once works too. A black key that is not in the scale is a slip; white keys are ignored. Find them all with no slips and the next scale comes up as soon as you let go. With slips you stay on it and go again. C major is left out because it has none. The answers for every scale are further down the page.':it.shell?'A shell keeps only the notes that define the chord: the root, the 3rd and the 7th (or the 6th). Where they go depends on the root. Roots G up to C sit low, from the G an octave and a half below middle C up to the C below middle C: left hand little finger on the root and thumb on the 7th, right hand thumb on the 3rd. Roots C sharp up to F sharp sit just above that: left hand index finger on the root and thumb on the 3rd, right hand thumb on the 7th. Either way the right thumb lands between the B flat below middle C and the E above it, where it sounds clearest. Here each note has one right key, so the right note in the wrong octave is a slip. Hold all three together; a clean pass moves to the next chord as soon as you let go. With slips you stay on it and play it again until it is clean. Show the notes puts the left hand and right hand on the picture.':it.chord?'Hold the '+dNum(it)+' notes down together, in any octave and any inversion, with one hand or two. A note that does not belong is counted as a slip; lift it and the chord still completes. On the picture, tapped keys stay down until you tap them again, so one finger is enough. A clean pass moves straight to the next chord as soon as you let go of the keys. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.'
     :'Start on the first note in any octave. One hand or both hands in octaves is fine. A wrong note is counted and the drill waits for the right one; going back to the first note starts the attempt again. A clean pass moves straight to the next one as soon as you let go of the keys, so your hands can stay on the piano. If you finish with slips you stay on it and play it again until it is clean. Next skips ahead.';
   drillSlots();
 }
 function drillDone(r){
   const it=DR.item,slipsText=n=>n+' slip'+(n>1?'s':'');
-  const how=it.set?'':it.chord?', '+INVERSIONS[r.inv]:', every note in order';
+  const how=it.set?'':it.shell?', '+it.lay:it.chord?', '+INVERSIONS[r.inv]:', every note in order';
   let note='';
   if(!DR.scored){     /* the first go since it came up is the one that counts towards mastery */
     DR.scored=true;
@@ -3750,10 +3797,11 @@ function drillNote(midi,on){
     drillSlots();return;
   }
   if(it.chord){
-    r=drillChordFeed(it,DR.st,Array.from(DR.held),on?midi:null);if(r.type==='slip')DR.pslips++;
+    r=(it.shell?drillShellFeed:drillChordFeed)(it,DR.st,Array.from(DR.held),on?midi:null);if(r.type==='slip')DR.pslips++;
     if(r.type==='ignore'){if(!DR.st.done)drillSlots();return;}
     if(r.type==='ok')drillMsg(r.n+' of '+it.offs.length+' down. Keep holding.');
-    else if(r.type==='slip')drillMsg(pcName(r.pc,flat)+' is not in '+it.label+'. Lift it.','bad');
+    else if(r.type==='slip'&&r.octave)drillMsg('Right note, wrong octave. The '+it.roles[r.i]+' goes '+(r.up?'higher':'lower')+', on '+nameOct(it.names[r.i],it.notes[r.i])+' in the '+(it.hands[r.i]==='lh'?'left':'right')+' hand. Lift it.','bad');
+    else if(r.type==='slip')drillMsg(pcName(r.pc,flat)+' is not in '+(it.shell?'the '+it.label+' shell':it.label)+'. Lift it.','bad');
     else if(r.type==='hold')drillMsg('Lift the note that does not belong.','bad');
   }else{
     if(!on)return;
@@ -3781,11 +3829,11 @@ function drillAdvance(){
 }
 function drillHear(){
   audio();DR.hear.forEach(clearTimeout);DR.hear=[];
-  const it=DR.item,base=dBase(it.tonic);
-  it.offs.forEach((o,i)=>{
+  const it=DR.item,ns=dNotes(it);
+  ns.forEach((m,i)=>{
     const at=it.chord?i*18:i*300,len=it.chord?1200:260;
-    tone(base+o,at/1000,it.chord?1.8:.55,.6);
-    DR.hear.push(setTimeout(()=>drillDot(base+o,true),at),setTimeout(()=>drillDot(base+o,DR.held.has(base+o)),at+len));
+    tone(m,at/1000,it.chord?1.8:.55,.6);
+    DR.hear.push(setTimeout(()=>drillDot(m,true),at),setTimeout(()=>drillDot(m,DR.held.has(m)),at+len));
   });
 }
 function drillOpen(on){
