@@ -2045,6 +2045,8 @@ const DRILLS={
   pentmin:{name:'Minor pentatonic scales',help:'Start on the first note in any octave and play up the five note scale. The minor pentatonic is the natural minor scale without its 2nd and 6th, and is the same set of notes as the major pentatonic a minor 3rd up.',noun:'scale',steps:[0,3,5,7,10,12],letters:[[0,2,3,4,6,7]],label:t=>MIN_TONIC[t]+' minor pentatonic',tonicName:t=>MIN_TONIC[t]},
   blues:{name:'Blues scales',help:'Start on the first note in any octave and play up the scale. The blues scale is the minor pentatonic with one extra note, the flattened 5th, between the 4th and the 5th.',noun:'scale',steps:[0,3,5,6,7,10,12],letters:[[0,2,3,4,4,6,7],[0,2,3,3,4,6,7]],label:t=>MIN_TONIC[t]+' blues',tonicName:t=>MIN_TONIC[t]}
 };
+/* the order to learn them in, following the roadmap: scales and triads, chords in a key, then sevenths and shells, minor, colour and ear */
+const DRILL_LEARN=['major','blacks','triads','flash','numbers','progs','lh','sevenths','walk','shells','chains','natminor','harminor','rootless','ear','pentmaj','pentmin','blues'];
 const DRILL_ORDERS={fifths:[0,7,2,9,4,11,6,1,8,3,10,5],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const ORDINALS=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
 const isBlackPc=pc=>[1,3,6,8,10].includes(mod(pc,12));
@@ -4155,7 +4157,8 @@ function drillInit(){
   $('drillBtn').onclick=()=>drillOpen(true);
   $('dClose').onclick=()=>drillOpen(false);
   $('dMidi').onclick=connectMidi;
-  $('dKind').innerHTML=Object.keys(DRILLS).map(k=>'<option value="'+k+'">'+DRILLS[k].name+'</option>').join('');$('dKind').value=DR.kind;
+  const order=DRILL_LEARN.filter(k=>DRILLS[k]).concat(Object.keys(DRILLS).filter(k=>!DRILL_LEARN.includes(k)));
+  $('dKind').innerHTML=order.map((k,i)=>'<option value="'+k+'">'+(i+1)+'. '+DRILLS[k].name+'</option>').join('');$('dKind').value=DR.kind;
   $('dOrder').value=DR.order;$('dDir').value=DR.dir;
   $('dKind').onchange=e=>{const t=String(DR.item?DR.item.tonic:0);DR.kind=e.target.value;drillSet(dList().find(x=>x.split(':')[0]===t));};
   $('dOrder').onchange=e=>{DR.order=e.target.value;drillSave();drillRender();};
