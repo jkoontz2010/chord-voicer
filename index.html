@@ -2559,9 +2559,10 @@ function flashCard(id,key,rand,quals){
     return set({ask:'Which notes, from the bottom up?',q:it.label,options:flOptions(join(it.names),[0,1,2].filter(i=>i!==x).map(i=>join(rot(i))),flWrongLists(it.names,0).map(join),rand),why:it.tip,midi});
   }
   if(id==='numbers'){
-    const c=d.variants[q],ch=keyChord(t,c.d,3),diat=[0,1,2,3,4,5,6].filter(g=>g!==c.d).map(g=>keyChord(t,g,3).short);
-    const same=FL_TRIAD_Q.filter(k=>k!==ch.qual).map(k=>ch.root+TRIADS[k].sym);
-    return set({ask:'Which chord is this?',q:c.name+' in '+keyName(t),options:flOptions(ch.short,[same[0]],diat.concat(same.slice(1)),rand),
+    /* every option has the quality the numeral already gives away (ii minor, V major, vii° diminished), so only the root decides it */
+    const c=d.variants[q],ch=keyChord(t,c.d,3),sym=TRIADS[ch.qual].sym,others=[0,1,2,3,4,5,6].filter(g=>g!==c.d).map(g=>keyChord(t,g,3));
+    const diat=others.filter(o=>o.qual===ch.qual).map(o=>o.short),near=[nameNudge(ch.root,1),nameNudge(ch.root,-1),nameRespell(ch.root,1),nameRespell(ch.root,-1)].filter(Boolean).map(r=>r+sym);
+    return set({ask:'Which chord is this?',q:c.name+' in '+keyName(t),options:flOptions(ch.short,diat,near.concat(others.map(o=>o.root+sym)),rand),
       why:'The '+c.name+' chord of '+keyName(t)+' is '+ch.label+': '+join(ch.names)+'.',midi:ch.offs.map(o=>base+o)});
   }
   if(id==='progs'){
