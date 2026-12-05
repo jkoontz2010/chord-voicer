@@ -177,6 +177,30 @@ label.field{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:va
 /* teaching mode */
 #teachView{max-width:900px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px}
 h2.tview{font-size:1.5rem}
+
+/* flash cards: one column, big tap targets, made for a phone */
+#flashView{max-width:640px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px}
+.fcard{gap:12px}
+.fq{word-spacing:.12em;font:700 clamp(1.6rem,7vw,2.5rem)/1.15 var(--display);letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}
+.fopts{display:grid;gap:10px}
+.fopts.fset{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.fopt{white-space:pre-line;word-spacing:.18em;width:100%;min-height:56px;padding:12px 16px;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;font:500 1.12rem/1.3 var(--body);text-align:left;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.fopt{display:flex;align-items:baseline}
+.fset .fopt{justify-content:center;font-family:var(--mono)}
+.fopt:hover{border-color:var(--accent)}
+.fopt .fn{font:500 .78rem var(--mono);color:var(--muted);margin-right:10px}
+.fopt[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fopt.ok{background:var(--rh);border-color:var(--rh);color:var(--bg)}
+.fopt.bad{background:var(--warn);border-color:var(--warn);color:var(--bg)}
+.fopt.ok .fn,.fopt.bad .fn,.fopt[aria-pressed="true"] .fn{color:inherit;opacity:.8}
+.fopt.missed{border:2px dashed var(--rh)}
+.fopt.dim{opacity:.5}
+.fopt:disabled{cursor:default}
+.fwhy{font-size:.98rem}
+.frow .btn{min-height:50px;padding:10px 20px;flex:1 1 140px;font-size:1.02rem}
+.fplay{min-height:72px;font-size:1.2rem;border-radius:14px}
+#fQuals .chip{min-height:36px}
+#fDeck{width:100%;min-height:44px;font-size:1rem}
 #tCard{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:12px;padding:14px}
 .thead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .thead .sym{font:700 clamp(2rem,8vw,3rem)/1 var(--display);letter-spacing:-.02em}
@@ -279,6 +303,7 @@ h2.tview{font-size:1.5rem}
       </div>
       <button class="btn" id="teachBtn" type="button">Teaching mode</button>
       <button class="btn" id="drillBtn" type="button">Drills</button>
+      <button class="btn" id="flashBtn" type="button">Flash cards</button>
       <button class="btn primary" id="midiBtn" type="button">Connect MIDI piano</button>
     </div>
   </header>
@@ -552,6 +577,7 @@ h2.tview{font-size:1.5rem}
     </div>
     <div class="row">
       <button class="btn" id="dMidi" type="button">Connect MIDI piano</button>
+      <button class="btn" id="dFlash" type="button">Flash cards</button>
       <button class="btn primary" id="dClose" type="button">Back to editing</button>
     </div>
   </div>
@@ -602,6 +628,42 @@ h2.tview{font-size:1.5rem}
   <section class="panel" id="dRef" hidden aria-label="Reference: black keys in every major scale">
     <div><h2 id="dRefTitle">Black keys in every major scale</h2><p class="small" id="dRefText">The answers, round the circle of fifths. Scroll back up to be tested on them.</p></div>
     <div class="dref" id="dRefGrid"></div>
+  </section>
+</div>
+
+<div id="flashView" hidden>
+  <div class="row spread">
+    <div>
+      <h2 class="tview">Flash cards</h2>
+      <p class="small">The drills without a piano: tap the answer. Cards you miss come round more often.</p>
+    </div>
+    <div class="row">
+      <button class="btn" id="fDrills" type="button">Piano drills</button>
+      <button class="btn primary" id="fClose" type="button">Back to editing</button>
+    </div>
+  </div>
+  <section class="panel" aria-label="Flash card settings">
+    <label class="field">Deck <select id="fDeck"></select></label>
+    <p class="small" id="fAbout"></p>
+    <div class="row" id="fQualWrap" hidden><span class="small" id="fQualText">Include</span><div class="row" id="fQuals" role="group" aria-label="Cards to include"></div></div>
+  </section>
+  <section class="panel fcard" aria-label="Flash card">
+    <div class="row spread"><p class="small" id="fAsk"></p><span class="badge" id="fProg"></span></div>
+    <div class="fq" id="fQ"></div>
+    <button class="btn fplay" id="fPlay" type="button" hidden>▶ Play it again</button>
+    <div class="fopts" id="fOpts"></div>
+    <p class="dmsg" id="fMsg" role="status" aria-live="polite"></p>
+    <p class="fwhy" id="fWhy" hidden></p>
+    <div class="row frow">
+      <button class="btn" id="fHear" type="button">Hear it</button>
+      <button class="btn primary" id="fNext" type="button">Skip →</button>
+    </div>
+    <p class="small" id="fTally"></p>
+  </section>
+  <section class="panel" aria-label="Where you stand">
+    <div class="row spread"><h2>Where you stand</h2><button class="chip" id="fForget" type="button">Reset this deck</button></div>
+    <p class="small" id="fSum"></p>
+    <p class="small">Each card is scored the way the drills score an item: right first time and quick counts most, and it fades if you leave it alone. 80% and up counts as mastered.</p>
   </section>
 </div>
 
@@ -2383,7 +2445,166 @@ function drillPick(list,cur,rec,now,recent,rand,bias){
   for(let i=0;i<list.length;i++){x-=w[i];if(x<0)return list[i];}
   return list[list.length-1];
 }
-if(typeof module!=='undefined')module.exports={leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+/* ---------- flash cards: the drills without a piano, for a phone. Each card asks one thing and offers answers to tap. ----------
+   A deck follows a drill and takes its number. Cards have keys "tonic:variant:extra:type" (a dash where a part is unused),
+   so mastery is kept per card the same way the drills keep it per item. */
+const ACC_OF={'':0,'♯':1,'♭':-1,'𝄪':2,'𝄫':-2},ACC_SYM={'0':'','1':'♯','-1':'♭','2':'𝄪','-2':'𝄫'};
+const namePc=n=>mod(LETTER_PC[n[0]]+(ACC_OF[n.slice(1)]||0),12);
+/* the same letter a half step up or down (C to C sharp), or null past a single sharp or flat */
+function nameNudge(n,d){const a=(ACC_OF[n.slice(1)]||0)+d;return Math.abs(a)>1?null:n[0]+ACC_SYM[a];}
+/* the same pitch on the next letter up or down (F sharp to G flat), or null if that needs a double sharp or flat */
+function nameRespell(n,d){const L=LETTERS[mod(LETTERS.indexOf(n[0])+d,7)],a=mod(namePc(n)-LETTER_PC[L]+6,12)-6;return Math.abs(a)>1?null:L+ACC_SYM[a];}
+function flShuffle(a,rand){const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;}
+/* wrong versions of a list of note names: one note moved a half step, or spelt on the wrong letter. from: the first note that may change */
+function flWrongLists(names,from,noRespell){
+  const out=[];
+  for(let i=from||0;i<names.length;i++)[nameNudge(names[i],1),nameNudge(names[i],-1)].concat(noRespell?[]:[nameRespell(names[i],1),nameRespell(names[i],-1)]).forEach(x=>{
+    if(x&&!names.includes(x)){const w=names.slice();w[i]=x;out.push(w);}   /* never the same name twice in one answer */
+  });
+  return out;
+}
+/* answer plus up to n wrong ones, no repeats, shuffled. first: wrong answers to use before the rest */
+function flOptions(answer,first,rest,rand,n){
+  const seen=new Set([answer]),wrong=[];
+  const take=xs=>xs.forEach(x=>{if(x&&!seen.has(x)&&wrong.length<(n==null?3:n)){seen.add(x);wrong.push(x);}});
+  take(first||[]);take(flShuffle(rest||[],rand));
+  return flShuffle([{t:answer,ok:true}].concat(wrong.map(t=>({t,ok:false}))),rand);
+}
+const flBase=t=>t<=5?60+t:48+t;
+const flScaleNames=(id,t)=>{const n=drillSpell(id,t);return DRILLS[id].steps[DRILLS[id].steps.length-1]===12?n.slice(0,-1):n;};
+const SHARP_ORDER='FCGDAEB',FLAT_ORDER='BEADGCF';
+function keySigOf(t){
+  const n=flScaleNames('major',t),sh=n.filter(x=>x.endsWith('♯')),fl=n.filter(x=>x.endsWith('♭'));
+  const list=sh.length?sh.sort((a,b)=>SHARP_ORDER.indexOf(a[0])-SHARP_ORDER.indexOf(b[0])):fl.sort((a,b)=>FLAT_ORDER.indexOf(a[0])-FLAT_ORDER.indexOf(b[0]));
+  return {n:list.length,sharp:!!sh.length,list};
+}
+const sigText=(n,sharp)=>!n?'No sharps or flats':n+' '+(sharp?'sharp':'flat')+(n>1?'s':'');
+const BLACK_KEYS=[{pc:1,t:'C♯ / D♭'},{pc:3,t:'D♯ / E♭'},{pc:6,t:'F♯ / G♭'},{pc:8,t:'G♯ / A♭'},{pc:10,t:'A♯ / B♭'}];
+const FL_TRIAD_Q=['maj','min','dim','aug'],FL_SEVENTH_Q=['maj7','min7','dom7','hdim'];
+/* decks, by drill id. vars: the card set follows the drill's own chips. types: kinds of card. extra: a third part of the key. */
+const FLASH={
+  major:{about:'The notes of each major scale, and how many sharps or flats its key signature has.',types:['notes','sig']},
+  blacks:{about:'Tap every black key that belongs to the scale, then check.',types:['set'],skipC:true},
+  triads:{about:'The notes of a three note chord, and the chord from its notes.',vars:true,types:['notes','name']},
+  flash:{about:'An inversion from the bottom up, and which inversion a stack of notes is.',vars:true,extra:[0,1,2],types:['notes','name']},
+  numbers:{about:'Which chord a Roman numeral is in a major key.',vars:true,types:['chord']},
+  progs:{about:'The chords of a progression in each key.',vars:true,types:['chords']},
+  sevenths:{about:'The notes of a seventh chord, and the chord from its notes.',vars:true,types:['notes','name']},
+  walk:{about:'The seventh chord on each note of a major key: root and quality.',extra:[0,1,2,3,4,5,6],types:['deg']},
+  shells:{about:'Which notes a shell keeps and which hand plays each.',vars:true,types:['lay']},
+  chains:{about:'The guide tones, 3rd and 7th, through ii–V–I in each key.',types:['guide']},
+  natminor:{about:'The notes of each natural minor scale, and its relative major.',types:['notes','rel'],fact:'Natural minor has the same notes as the major scale a minor 3rd up.'},
+  harminor:{about:'The notes of each harmonic minor scale.',types:['notes'],fact:'Harmonic minor is natural minor with the 7th raised a half step.'},
+  rootless:{about:'A rootless voicing from the bottom note up.',vars:true,types:['notes']},
+  ear:{about:'Listen to the chord and tap what kind it is. Sound on.',vars:true,types:['ear']},
+  pentmaj:{about:'The notes of each major pentatonic scale.',types:['notes'],fact:'The major pentatonic is the major scale without its 4th and 7th.'},
+  pentmin:{about:'The notes of each minor pentatonic scale.',types:['notes'],fact:'The minor pentatonic is natural minor without its 2nd and 6th: the same notes as the major pentatonic a minor 3rd up.'},
+  blues:{about:'The notes of each blues scale.',types:['notes'],fact:'The blues scale is the minor pentatonic plus the flattened 5th.'}
+};
+/* the decks in the drills' learning order, each with the drill's number */
+function flashDecks(){
+  const order=DRILL_LEARN.filter(k=>DRILLS[k]).concat(Object.keys(DRILLS).filter(k=>!DRILL_LEARN.includes(k)));
+  return order.map((id,i)=>({id,num:i+1,name:DRILLS[id].name})).filter(d=>FLASH[d.id]);
+}
+function flashKeys(id,quals){
+  const f=FLASH[id],qs=f.vars?drillQuals(id,quals):['-'],ex=f.extra||['-'],out=[];
+  DRILL_ORDERS.fifths.forEach(t=>{
+    if(f.skipC&&t===0)return;
+    qs.forEach(q=>ex.forEach(x=>f.types.forEach(ty=>out.push([t,q,x,ty].join(':')))));
+  });
+  return out;
+}
+/* one card: {key, ask, q, options:[{t,ok}], why, midi (a chord), arp (play it as a run), seq (chords in turn)} or with set:{choices,want} in place of options, or ear:true. quals: the chips picked, for the ear deck's answers */
+function flashCard(id,key,rand,quals){
+  rand=rand||Math.random;
+  const [ts,q,xs,type]=String(key).split(':'),t=mod(+ts||0,12),x=+xs||0,d=DRILLS[id],base=flBase(t),card={key,id};
+  const join=a=>a.join(' ');
+  const set=o=>Object.assign(card,o);
+  if(type==='notes'&&!d.variants){   /* scales */
+    const names=flScaleNames(id,t),steps=d.steps.filter(s=>s<12),wrong=flWrongLists(names,1,id==='blues').map(join);   /* the blues 5th is spelt either way, so only wrong pitches are offered */
+    const twin={harminor:'natminor',natminor:'harminor'}[id];
+    return set({ask:'Which notes are in this scale?',q:d.label(t),options:flOptions(join(names),twin?[join(flScaleNames(twin,t))]:[],wrong,rand),
+      why:d.label(t)+': '+join(names)+'.'+(FLASH[id].fact?' '+FLASH[id].fact:''),midi:steps.concat(12).map(s=>base+s),arp:true});
+  }
+  if(type==='sig'){
+    const k=keySigOf(t),near=[[1,k.sharp],[-1,k.sharp],[0,!k.sharp],[2,k.sharp],[-2,k.sharp],[1,!k.sharp],[-1,!k.sharp]].filter(([dn])=>k.n+dn>=0&&k.n+dn<=6).map(([dn,sh])=>sigText(k.n+dn,sh));
+    return set({ask:'How many sharps or flats in the key signature?',q:keyName(t),options:flOptions(sigText(k.n,k.sharp),near.slice(0,3),near,rand),
+      why:keyName(t)+(k.n?' has '+sigText(k.n,k.sharp).toLowerCase()+': '+join(k.list)+'.':' has no sharps or flats.'),midi:d.steps.map(s=>base+s),arp:true});
+  }
+  if(type==='rel'){
+    const rt=mod(t+3,12),ans=MAJ_TONIC[rt]+' major',w=[mod(t-3,12),mod(t+7,12),mod(t+4,12),t,mod(t+5,12)].map(p=>MAJ_TONIC[p]+' major');
+    return set({ask:'Which major key has the same notes?',q:MIN_TONIC[t]+' minor',options:flOptions(ans,[],w,rand),
+      why:'The relative major is a minor 3rd up: '+MIN_TONIC[t]+' minor and '+ans+' share a key signature.'});
+  }
+  if(type==='set'){
+    const it=drillItem('blacks',String(t));
+    return set({ask:'Tap every black key in this scale, then Check',q:it.label,set:{choices:BLACK_KEYS,want:it.offs.map(o=>mod(t+o,12))},
+      why:it.label+' has '+it.names.length+' black key'+(it.names.length>1?'s':'')+': '+join(it.names)+'.',midi:d.steps.map(s=>base+s).concat(base+12),arp:true});
+  }
+  if(id==='triads'||id==='sevenths'){
+    const c=d.variants[q],root=c.root[t],names=drillLetters(root,t,c.steps,c.letters),ans=root+' '+c.word,midi=c.steps.map(s=>base+s);
+    if(type==='name'){
+      const others=(id==='triads'?FL_TRIAD_Q:FL_SEVENTH_Q).filter(k=>k!==q).map(k=>root+' '+d.variants[k].word);
+      return set({ask:'Which chord is this?',q:join(names),options:flOptions(ans,others,[],rand),why:join(names)+' is '+ans+' ('+root+c.sym+').',midi});
+    }
+    return set({ask:'Which notes are in this chord?',q:ans,options:flOptions(join(names),[],flWrongLists(names,1).map(join),rand),why:ans+': '+join(names)+'.',midi});
+  }
+  if(id==='flash'){
+    const it=drillItem('flash',t+':'+q+':'+x),c=d.variants[q],root=c.root[t],rot=i=>{const nm=drillLetters(root,t,c.steps,c.letters);return nm.slice(i).concat(nm.slice(0,i));};
+    const midi=it.offs.map(o=>base+o);
+    if(type==='name'){
+      const w=[0,1,2].filter(i=>i!==x).map(i=>root+' '+c.word+', '+INVERSIONS[i]),alt=Object.keys(d.variants).filter(k=>k!==q).map(k=>root+' '+d.variants[k].word+', '+INVERSIONS[x]);
+      return set({ask:'Bottom to top, which chord and inversion?',q:join(it.names),options:flOptions(root+' '+c.word+', '+INVERSIONS[x],w,alt,rand),why:it.tip,midi});
+    }
+    return set({ask:'Which notes, from the bottom up?',q:it.label,options:flOptions(join(it.names),[0,1,2].filter(i=>i!==x).map(i=>join(rot(i))),flWrongLists(it.names,0).map(join),rand),why:it.tip,midi});
+  }
+  if(id==='numbers'){
+    const c=d.variants[q],ch=keyChord(t,c.d,3),diat=[0,1,2,3,4,5,6].filter(g=>g!==c.d).map(g=>keyChord(t,g,3).short);
+    const same=FL_TRIAD_Q.filter(k=>k!==ch.qual).map(k=>ch.root+TRIADS[k].sym);
+    return set({ask:'Which chord is this?',q:c.name+' in '+keyName(t),options:flOptions(ch.short,[same[0]],diat.concat(same.slice(1)),rand),
+      why:'The '+c.name+' chord of '+keyName(t)+' is '+ch.label+': '+join(ch.names)+'.',midi:ch.offs.map(o=>base+o)});
+  }
+  if(id==='progs'){
+    const c=d.variants[q],subs=c.degs.map(g=>keyChord(t,g,c.size)),ans=subs.map(s=>s.short).join(' – '),pool=c.size===4?FL_SEVENTH_Q:FL_TRIAD_Q,info=c.size===4?SEVENTHS:TRIADS;
+    const wrong=[];
+    subs.forEach((s,j)=>pool.filter(k=>k!==s.qual&&k!=='aug').forEach(k=>{const w=subs.map(z=>z.short);w[j]=s.root+info[k].sym;wrong.push(w.join(' – '));}));
+    subs.forEach((s,j)=>{[1,-1].forEach(dg=>{const w=subs.map(z=>z.short);w[j]=keyChord(t,mod(s.d+dg,7),c.size).short;wrong.push(w.join(' – '));});});
+    return set({ask:'Which chords?',q:c.name+' in '+keyName(t),options:flOptions(ans,[],wrong,rand),
+      why:subs.map(s=>s.rn+' = '+s.short+' ('+join(s.names)+')').join(', ')+'.',seq:subs.map(s=>s.offs.map(o=>base+o))});
+  }
+  if(id==='walk'){
+    const ch=keyChord(t,x,4),others=FL_SEVENTH_Q.filter(k=>k!==ch.qual).map(k=>ch.root+SEVENTHS[k].sym);
+        return set({ask:'Which seventh chord is built on this note of the key?',q:'The '+ORDINALS[x]+' note of '+keyName(t)+', '+ch.root,options:flOptions(ch.short,others,[],rand),
+      why:ch.rn+' in '+keyName(t)+' is '+ch.label+': '+join(ch.names)+'. The pattern for every major key: Imaj7 ii7 iii7 IVmaj7 V7 vi7 viiø7.',midi:ch.offs.map(o=>base+o)});
+  }
+  if(id==='shells'){
+    const it=drillItem('shells',t+':'+q),r=it.names[0],th=it.names[it.roles.indexOf('3rd')],tpi=it.roles.findIndex(x=>x!=='root'&&x!=='3rd'),tp=it.names[tpi];
+    const lay=(a,b,c)=>a+' and '+b+' in the left hand, '+c+' in the right',low=it.low;
+    const ans=lay(r,low?tp:th,low?th:tp),swap=lay(r,low?th:tp,low?tp:th);
+    const bad=[];[nameNudge(tp,-1),nameNudge(tp,1)].forEach(w=>{if(w)bad.push(lay(r,low?w:th,low?th:w));});
+    [nameNudge(th,-1),nameNudge(th,1)].forEach(w=>{if(w)bad.push(lay(r,low?tp:w,low?w:tp));});
+    return set({ask:'Where do the notes of this shell go?',q:it.label+' ('+it.short+')',options:flOptions(ans,[swap],bad,rand),
+      why:it.tip+' '+(low?'Roots G to C sit low, so the '+it.roles[tpi]+' goes in the left hand.':'Roots C♯ to F♯ sit higher, so the 3rd goes in the left hand.'),midi:it.notes});
+  }
+  if(id==='chains'){
+    const cs=[1,4,0].map(g=>keyChord(t,g,4)),g=cs.map(c=>[c.names[1],c.names[3]]),fmt=gg=>cs.map((c,i)=>c.short+': '+join(gg[i])).join('\n');
+    const wrong=[];g.forEach((p,i)=>p.forEach((n,j)=>[nameNudge(n,1),nameNudge(n,-1)].forEach(w=>{if(w){const gg=g.map(z=>z.slice());gg[i][j]=w;wrong.push(fmt(gg));}})));
+    return set({ask:'The 3rd and 7th of each chord?',q:'ii–V–I in '+keyName(t),options:flOptions(fmt(g),[],wrong,rand),
+      why:'The 7th of '+cs[0].short+' ('+g[0][1]+') falls to the 3rd of '+cs[1].short+' ('+g[1][0]+'), and the 7th of '+cs[1].short+' ('+g[1][1]+') falls to the 3rd of '+cs[2].short+' ('+g[2][0]+'). The other guide tone stays put.',
+      seq:cs.map(c=>c.offs.map(o=>base+o))});
+  }
+  if(id==='rootless'){
+    const it=drillItem('rootless',t+':'+q),other=q.slice(0,-1)+(q.endsWith('a')?'b':'a'),ov=rootlessVoicing(t,ROOTLESS[other]);
+    return set({ask:'Which notes, from the bottom up?',q:it.label,options:flOptions(join(it.names),[join(ov.names)],flWrongLists(it.names,0).map(join),rand),why:it.tip,midi:it.notes});
+  }
+  if(id==='ear'){
+    const c=d.variants[q],root=c.root[t],others=drillQuals('ear',quals).filter(k=>k!==q).map(k=>d.variants[k].name);
+    return set({ask:'Listen. What kind of chord is it?',q:'',ear:true,options:flOptions(c.name,others,[],rand,others.length),
+      why:'That was '+root+' '+c.word+': '+join(drillLetters(root,t,c.steps,c.letters))+'.',midi:c.steps.map(s=>base+s)});
+  }
+  return null;
+}
+if(typeof module!=='undefined')module.exports={FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3756,6 +3977,7 @@ function teachOpen(on){
   if(on&&stale)update();
   TM.open=on;tHeld.clear();
   if(on&&DR.open){DR.open=false;drillQuiet();$('drillView').hidden=true;}
+  if(on&&FL.open){FL.open=false;flashQuiet();$('flashView').hidden=true;}
   $('teachView').hidden=!on;$('playView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
   if(on)teachBuild(false);else if(lastScore)renderScore(lastScore[0],lastScore[1]);
 }
@@ -4149,6 +4371,7 @@ function drillHear(){
 function drillOpen(on){
   stopAll();teachStop();drillQuiet();
   if(on&&TM.open)teachOpen(false);
+  if(on&&FL.open){FL.open=false;flashQuiet();$('flashView').hidden=true;}
   DR.open=on;DR.held.clear();DR.latch.clear();
   $('drillView').hidden=!on;$('playView').hidden=true;$('teachView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
   if(on)drillSet(DR.cur);else if(lastScore)renderScore(lastScore[0],lastScore[1]);
@@ -4201,6 +4424,127 @@ function drillInit(){
   });
   const up=e=>{if(dp.has(e.pointerId)){drillNote(dp.get(e.pointerId),false);dp.delete(e.pointerId);}};
   ['pointerup','pointercancel'].forEach(ev=>window.addEventListener(ev,up));
+}
+
+/* ---------- flash cards: the drills on a phone, no piano. Tap an answer; weak cards come round more often. ---------- */
+const FKEY='chordVoicer.flash';
+const FL={open:false,deck:'major',quals:{},stats:{},cur:null,card:null,picked:null,sel:new Set(),t0:0,recent:[],auto:null,hear:[],right:0,tries:0};
+try{const s=JSON.parse(localStorage.getItem(FKEY)||'null');if(s)['deck','quals','stats'].forEach(k=>{if(s[k]!=null&&typeof s[k]===typeof FL[k])FL[k]=s[k];});}catch(e){}
+if(!FLASH[FL.deck])FL.deck='major';
+function flashSave(){try{localStorage.setItem(FKEY,JSON.stringify({deck:FL.deck,quals:FL.quals,stats:FL.stats}));}catch(e){}}
+const fQuals=()=>drillQuals(FL.deck,FL.quals[FL.deck]);
+const fList=()=>flashKeys(FL.deck,fQuals());
+const fRec=k=>FL.stats[FL.deck+':'+k];
+function flashQuiet(){clearTimeout(FL.auto);FL.auto=null;FL.hear.forEach(clearTimeout);FL.hear=[];}
+function flashNext(){
+  const list=fList(),cur=list.includes(FL.cur)?FL.cur:null;
+  flashShow(drillPick(list,cur,fRec,Date.now(),FL.recent));
+}
+function flashShow(k){
+  flashQuiet();
+  if(FL.cur&&FL.cur!==k)FL.recent=FL.recent.filter(x=>x!==FL.cur).concat(FL.cur).slice(-3);
+  FL.cur=k;FL.card=flashCard(FL.deck,k,Math.random,fQuals());FL.picked=null;FL.sel.clear();FL.t0=performance.now();
+  flashSave();flashRender();
+  if(FL.card.ear)FL.auto=setTimeout(flashHear,300);
+}
+function flashHear(){
+  const c=FL.card;if(!c)return;
+  audio();FL.hear.forEach(clearTimeout);FL.hear=[];
+  if(c.seq)c.seq.forEach((ch,j)=>ch.forEach((m,i)=>tone(m,j*1.1+i*.018,1,.6)));
+  else if(c.arp)c.midi.forEach((m,i)=>tone(m,i*.28,.5,.6));
+  else if(c.midi)c.midi.forEach((m,i)=>tone(m,i*.018,1.8,.6));
+}
+/* the first answer to a card is the one that counts */
+function flashAnswer(i){
+  const c=FL.card;if(!c||FL.picked!=null)return;
+  let ok;
+  if(c.set){const w=c.set.want;ok=w.length===FL.sel.size&&w.every(p=>FL.sel.has(p));FL.picked=-1;}
+  else{FL.picked=i;ok=!!c.options[i].ok;}
+  const list=fList(),time=(performance.now()-FL.t0)/1000;
+  FL.stats[FL.deck+':'+c.key]=drillLearn(fRec(c.key),ok?0:1,time,drillPace(list.map(fRec)),Date.now());
+  FL.tries++;if(ok)FL.right++;
+  FL.ok=ok;flashSave();flashRender();
+  if(ok)FL.auto=setTimeout(flashNext,c.ear?900:1300);   /* right: on to the next one; wrong: stay until Next, so the answer can sink in */
+}
+function flashRender(){
+  const ok=FL.ok,c=FL.card,f=FLASH[FL.deck],d=DRILLS[FL.deck],done=FL.picked!=null,now=Date.now(),list=fList();
+  $('fDeck').value=FL.deck;$('fAbout').textContent=f.about;
+  $('fQualWrap').hidden=!f.vars;
+  if(f.vars){const q=fQuals();$('fQuals').innerHTML=Object.keys(d.variants).map(k=>'<button type="button" class="chip tog" data-q="'+k+'" aria-pressed="'+q.includes(k)+'">'+esc(d.variants[k].name)+'</button>').join('');}
+  const lv=list.map(k=>drillLevel(fRec(k),now)),m=lv.filter(x=>x==='master').length;
+  $('fProg').textContent=m+' of '+list.length+' mastered';
+  $('fSum').textContent=list.length+' cards in this deck: '+m+' mastered, '+lv.filter(x=>x==='learn').length+' learning, '+lv.filter(x=>x==='work').length+' need work, '+lv.filter(x=>x==='new').length+' not seen yet.';
+  $('fAsk').textContent=c.ask;$('fQ').textContent=c.q;$('fQ').hidden=!c.q;
+  $('fPlay').hidden=!c.ear;
+  const o=$('fOpts');o.className='fopts'+(c.set?' fset':'');
+  if(c.set){
+    o.innerHTML=c.set.choices.map((b,i)=>{
+      const on=FL.sel.has(b.pc),want=c.set.want.includes(b.pc),cls=done?(want&&on?' ok':on?' bad':want?' missed':' dim'):'';
+      return '<button type="button" class="fopt'+cls+'" data-pc="'+b.pc+'" aria-pressed="'+(!done&&on)+'"'+(done?' disabled':'')+'><span class="fn">'+(i+1)+'</span>'+esc(b.t)+'</button>';
+    }).join('')+(done?'':'<button type="button" class="btn primary fopt" id="fCheck" style="grid-column:1/-1;justify-content:center">Check</button>');
+  }else{
+    o.innerHTML=c.options.map((x,i)=>{
+      const cls=done?(x.ok?' ok':i===FL.picked?' bad':' dim'):'';
+      return '<button type="button" class="fopt'+cls+'" data-i="'+i+'"'+(done?' disabled':'')+'><span class="fn">'+(i+1)+'</span><span>'+esc(x.t)+'</span></button>';
+    }).join('');
+  }
+  const msg=$('fMsg');
+  msg.textContent=!done?'':ok?'✓ Right':'✗ Not quite. The answer is marked.';msg.className='dmsg'+(!done?'':ok?' good':' bad');
+  $('fWhy').hidden=!done;$('fWhy').textContent=done?c.why:'';
+  $('fHear').hidden=!c.midi&&!c.seq||(c.ear&&!done);
+  $('fNext').textContent=done?'Next →':'Skip →';
+  $('fTally').textContent=FL.tries?'This sitting: '+FL.right+' of '+FL.tries+' right first time.':'';
+}
+function flashOpen(on){
+  stopAll();teachStop();drillQuiet();flashQuiet();
+  if(on&&TM.open)teachOpen(false);
+  if(on&&DR.open){DR.open=false;DR.held.clear();DR.latch.clear();$('drillView').hidden=true;}
+  FL.open=on;
+  $('flashView').hidden=!on;$('playView').hidden=true;$('teachView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
+  try{history.replaceState(null,'',on?'#flash':location.pathname+location.search);}catch(e){}
+  if(on){if(FL.card&&FL.card.id===FL.deck&&FL.picked==null)flashRender();else flashNext();}
+  else if(lastScore)renderScore(lastScore[0],lastScore[1]);
+}
+function flashInit(){
+  $('fDeck').innerHTML=flashDecks().map(x=>'<option value="'+x.id+'">'+x.num+'. '+esc(x.name)+'</option>').join('');
+  $('flashBtn').onclick=()=>flashOpen(true);
+  $('dFlash').onclick=()=>flashOpen(true);
+  $('fClose').onclick=()=>flashOpen(false);
+  $('fDrills').onclick=()=>{flashQuiet();FL.open=false;$('flashView').hidden=true;try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}drillOpen(true);};
+  $('fDeck').onchange=e=>{FL.deck=e.target.value;FL.cur=null;FL.recent=[];flashNext();};
+  $('fQuals').onclick=e=>{
+    const b=e.target.closest('[data-q]');if(!b)return;
+    const q=fQuals(),k=b.dataset.q,next=q.includes(k)?q.filter(x=>x!==k):q.concat(k);
+    if(!next.length)return;
+    FL.quals[FL.deck]=next;flashNext();
+  };
+  $('fOpts').onclick=e=>{
+    if(e.target.closest('#fCheck')){flashAnswer();return;}
+    const b=e.target.closest('.fopt');if(!b||b.disabled)return;
+    if(b.dataset.pc!=null){const p=+b.dataset.pc;FL.sel.has(p)?FL.sel.delete(p):FL.sel.add(p);flashRender();return;}
+    if(b.dataset.i!=null)flashAnswer(+b.dataset.i);
+  };
+  $('fPlay').onclick=flashHear;
+  $('fHear').onclick=flashHear;
+  $('fNext').onclick=flashNext;
+  let armed=null;
+  $('fForget').onclick=e=>{   /* two taps, so a stray one cannot wipe the record */
+    if(!armed){e.target.textContent='Tap again to reset';armed=setTimeout(()=>{armed=null;e.target.textContent='Reset this deck';},3000);return;}
+    clearTimeout(armed);armed=null;e.target.textContent='Reset this deck';
+    Object.keys(FL.stats).forEach(k=>{if(k.startsWith(FL.deck+':'))delete FL.stats[k];});flashSave();flashRender();
+  };
+  document.addEventListener('keydown',e=>{   /* on a computer: 1 to 5 pick, Enter or space for the next card */
+    if(!FL.open||e.metaKey||e.ctrlKey||e.altKey)return;
+    const tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='select'||tag==='textarea')return;
+    const c=FL.card,n=+e.key;
+    if(n>=1&&n<=9&&c){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(FL.picked!=null)return;
+      if(c.set){const b=c.set.choices[n-1];if(b){FL.sel.has(b.pc)?FL.sel.delete(b.pc):FL.sel.add(b.pc);flashRender();}}
+      else if(c.options[n-1])flashAnswer(n-1);
+    }else if((e.key==='Enter'||e.key===' ')&&tag!=='button'){e.preventDefault();if(c&&c.set&&FL.picked==null)flashAnswer();else flashNext();}
+  },true);
+  if(location.hash==='#flash')flashOpen(true);
 }
 
 /* wiring */
@@ -4303,7 +4647,7 @@ function init(){
     if(p&&CR){const [,i,j]=p.dataset.play.split(':');audio();playVoicing(CR.segs[+i].voicings[+j]);}
   };
   $('claudeBtn').onclick=askClaude;
-  teachInit();drillInit();
+  teachInit();drillInit();flashInit();
   document.addEventListener('keydown',e=>{
     if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
     const tag=(e.target.tagName||'').toLowerCase();
