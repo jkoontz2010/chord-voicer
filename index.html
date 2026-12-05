@@ -2501,17 +2501,6 @@ const FLASH={
   pentmin:{about:'The notes of each minor pentatonic scale.',types:['notes'],fact:'The minor pentatonic is natural minor without its 2nd and 6th: the same notes as the major pentatonic a minor 3rd up.'},
   blues:{about:'The notes of each blues scale.',types:['notes'],fact:'The blues scale is the minor pentatonic plus the flattened 5th.'}
 };
-/* chords by number: how strongly a card follows on from the last one. The same chord asked as another number in another key
-   is the strongest pull (C is I in C, then IV in G, then V in F); the same number one key round the circle comes next.
-   Nothing is said about it: the order is left to show it. */
-function flashFollow(id,prev,key){
-  if(id!=='numbers'||!prev||prev===key)return 1;
-  const ch=k=>{const [t,q]=String(k).split(':'),c=keyChord(mod(+t,12),DEGREES[q].d,3);return {t:mod(+t,12),q,id:c.short};};
-  const a=ch(prev),b=ch(key);
-  if(a.id===b.id&&a.t!==b.t)return 30;
-  if(a.q===b.q&&[5,7].includes(mod(b.t-a.t,12)))return 4;
-  return 1;
-}
 /* the decks in the drills' learning order, each with the drill's number */
 function flashDecks(){
   const order=DRILL_LEARN.filter(k=>DRILLS[k]).concat(Object.keys(DRILLS).filter(k=>!DRILL_LEARN.includes(k)));
@@ -2708,7 +2697,7 @@ const KEY_PATHS={
     }}
 };
 const KEY_PATH_ORDER=['sharps','flats','relative','parallel','renumber','homes'];
-if(typeof module!=='undefined')module.exports={flashFollow,KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -4553,7 +4542,7 @@ function flashPathStep(){
 function flashNext(){
   if(fPathId())return flashPathStep();
   const list=fList(),cur=list.includes(FL.cur)?FL.cur:null;
-  flashShow(drillPick(list,cur,fRec,Date.now(),FL.recent,null,k=>flashFollow(FL.deck,cur,k)));
+  flashShow(drillPick(list,cur,fRec,Date.now(),FL.recent));
 }
 function flashShow(k){
   flashQuiet();
