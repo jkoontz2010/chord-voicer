@@ -671,6 +671,10 @@ h2.tview{font-size:1.5rem}
     <p class="small" id="fSum"></p>
     <p class="small">Each card is scored the way the drills score an item: right first time and quick counts most, and it fades if you leave it alone. 80% and up counts as mastered.</p>
   </section>
+  <section class="panel" id="fRef" hidden aria-label="Reference: the chosen numbers in every key">
+    <div><h2>The chosen numbers in every key</h2><p class="small">Each number you picked and the chord it is, round the circle of fifths. The key on the card is marked once you have answered. Scroll back up to be tested on them.</p></div>
+    <div class="dnum-wrap" id="fRefTable"></div>
+  </section>
 </div>
 
 <script id="engine">
@@ -4340,6 +4344,12 @@ function drillDone(r){
   drillMsg((it.set?'You found them all, with ':it.seq||it.ear||it.shape?'That is '+(it.said||it.label)+how+', after ':it.chord?'That is '+(it.said||it.label)+how+', after ':'You got through '+it.label+' with ')+slipsText(r.slips)+'. '+(it.set?'Press them again with no wrong keys to move on.':it.time?'Let go, and play it again from the first note, clean and in time, to move on.':it.chord?'Let go and play it again clean to move on.':'Play it again clean to move on.')+note,'bad');
 }
 /* the answer sheet for the black key drill: one small keyboard per scale. It is pushed below the first screenful so it cannot be read while being tested. */
+/* chords by number: a row per key round the circle, a column per chosen numeral. cur: the key to mark */
+function numTable(q,cur){
+  const v=DRILLS.numbers.variants;
+  return '<table class="dnum"><thead><tr><th scope="col">Key</th>'+q.map(k=>'<th scope="col">'+esc(v[k].name)+'</th>').join('')+'</tr></thead><tbody>'+
+    DRILL_ORDERS.fifths.map(t=>'<tr'+(t===cur?' class="on"':'')+'><th scope="row">'+esc(MAJ_TONIC[t])+'</th>'+q.map(k=>'<td>'+esc(keyChord(t,v[k].d,3).short)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
 function drillRef(on){
   const ref=$('dRef');ref.hidden=!on;if(!on)return;
   const d=DRILLS[DR.kind],shell=!!d.shell;
@@ -4349,8 +4359,7 @@ function drillRef(on){
     $('dRefTitle').textContent='The chosen numbers in every key';
     $('dRefText').textContent='Each number you picked and the chord it is, round the circle of fifths. The key you are on is marked. Scroll back up to be tested on them.';
     $('dRefGrid').classList.remove('wide');
-    $('dRefGrid').innerHTML='<div class="dgroup dnum-wrap"><table class="dnum"><thead><tr><th scope="col">Key</th>'+q.map(k=>'<th scope="col">'+esc(d.variants[k].name)+'</th>').join('')+'</tr></thead><tbody>'+
-      DRILL_ORDERS.fifths.map(t=>'<tr'+(t===cur?' class="on"':'')+'><th scope="row">'+esc(MAJ_TONIC[t])+'</th>'+q.map(k=>'<td>'+esc(keyChord(t,d.variants[k].d,3).short)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+    $('dRefGrid').innerHTML='<div class="dgroup dnum-wrap">'+numTable(q,cur)+'</div>';
   }else{
   $('dRefGrid').classList.toggle('wide',shell);ref.setAttribute('aria-label',shell?'Reference: every shell voicing':'Reference: black keys in every major scale');
   $('dRefTitle').textContent=shell?'Every shell voicing':'Black keys in every major scale';
@@ -4591,7 +4600,7 @@ function flashAnswer(i){
 }
 function flashPathRender(){
   const P=FL.path,pid=fPathId(),kp=KEY_PATHS[pid],c=FL.card,done=FL.picked!=null,n=P.cards.length;
-  $('fDeck').value=FL.deck;$('fAbout').textContent=kp.about;$('fForget').hidden=true;$('fQualWrap').hidden=true;$('fPlay').hidden=true;
+  $('fDeck').value=FL.deck;$('fAbout').textContent=kp.about;$('fRef').hidden=true;$('fForget').hidden=true;$('fQualWrap').hidden=true;$('fPlay').hidden=true;
   $('fSum').textContent='Key paths run in a set order, so each card builds on the one before. Read the explanation after each answer; the pattern is spelled out at the end. They are not scored for mastery.';
   const msg=$('fMsg');
   if(P.end){
@@ -4641,6 +4650,8 @@ function flashRender(){
   $('fWhy').hidden=!done;$('fWhy').textContent=done?c.why:'';
   $('fHear').hidden=!c.midi&&!c.seq||(c.ear&&!done);
   $('fNext').textContent=done?'Next →':'Skip →';
+  const nb=FL.deck==='numbers';$('fRef').hidden=!nb;   /* below the fold, so it does not give the card away at a glance */
+  if(nb){$('fRefTable').innerHTML=numTable(fQuals(),done?c.key.split(':').map(Number)[0]:null);const r=$('fRef');r.style.marginTop='0px';if(FL.open){const top=r.getBoundingClientRect().top+window.scrollY;r.style.marginTop=Math.max(0,Math.ceil(window.innerHeight+8-top))+'px';}}
   $('fTally').textContent=FL.tries?'This sitting: '+FL.right+' of '+FL.tries+' right first time.':'';
 }
 function flashOpen(on){
