@@ -1,0 +1,5 @@
+# The website is index.html at the top of the repository, published as it is.
+# The iPad app lives in app/ and is not part of the site, so a change that touches neither
+# index.html nor this file skips the deploy (exit 0 here means "nothing to build").
+[build]
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- index.html netlify.toml"
