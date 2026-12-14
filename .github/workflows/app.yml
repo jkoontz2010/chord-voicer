@@ -77,7 +77,12 @@ jobs:
       - name: Install pods
         if: steps.native.outputs.changed == 'true'
         working-directory: app/ios
-        run: pod install 2>&1 | tee /tmp/pods.log || { grep -E '\[!\]|rror' /tmp/pods.log | head -20 | sed 's/^/::error::pod install: /'; exit 1; }
+        run: |
+          set -o pipefail
+          pod install 2>&1 | tee /tmp/pods.log || {
+            grep -E '\[!\]|rror' /tmp/pods.log | head -20 | sed 's/^/::error::pod install /'
+            exit 1
+          }
       - name: Build for the simulator
         if: steps.native.outputs.changed == 'true'
         working-directory: app/ios
