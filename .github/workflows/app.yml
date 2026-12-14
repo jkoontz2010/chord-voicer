@@ -1,0 +1,98 @@
+name: iPad app
+
+on:
+  pull_request:
+    paths: ['app/**', 'index.html', '.github/workflows/app.yml']
+  push:
+    branches: [main]
+    paths: ['app/**', 'index.html', '.github/workflows/app.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck and engine tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Bundle the app for iOS
+        run: npx expo export --platform ios --output-dir /tmp/export
+        env:
+          EXPO_NO_TELEMETRY: 1
+
+  ios:
+    name: Compile for iOS
+    # Only when something native could have changed: the Swift module, the dependencies or the app config.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Did anything native change?
+        id: native
+        run: |
+          if git diff --quiet HEAD^ HEAD -- modules package.json package-lock.json app.json ../.github/workflows/app.yml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.native.outputs.changed == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Use the newest Xcode on the runner
+        if: steps.native.outputs.changed == 'true'
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)"
+          xcodebuild -version
+      - run: npm ci
+        if: steps.native.outputs.changed == 'true'
+      - name: Generate the Xcode project
+        if: steps.native.outputs.changed == 'true'
+        run: npx expo prebuild --platform ios --no-install
+        env:
+          EXPO_NO_TELEMETRY: 1
+      - name: Install pods
+        if: steps.native.outputs.changed == 'true'
+        working-directory: app/ios
+        run: |
+          set -o pipefail
+          pod install 2>&1 | tee /tmp/pods.log || {
+            grep -E '\[!\]|rror' /tmp/pods.log | head -20 | sed 's/^/::error::pod install /'
+            exit 1
+          }
+      - name: Build for the simulator
+        if: steps.native.outputs.changed == 'true'
+        working-directory: app/ios
+        run: |
+          set -o pipefail
+          WS=$(ls -d *.xcworkspace | head -1)
+          xcodebuild -workspace "$WS" -scheme "${WS%.xcworkspace}" -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > /tmp/build.log 2>&1 || {
+              tail -40 /tmp/build.log
+              grep -E 'error:|\*\* BUILD FAILED' /tmp/build.log | sort -u | head -30 | sed 's/^/::error::/'
+              exit 1
+            }
+          tail -3 /tmp/build.log

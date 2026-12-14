@@ -1,0 +1,14 @@
+# Chord Voicer, the iPad app
+
+A native rebuild of the website in `../index.html` (React Native, Expo SDK 58, development build, no web view).
+The website stays as the reference: do not change it from here.
+
+- `src/engine/engine.js` is generated from the website's `<script id="engine">` by `npm run sync-engine`. Never edit it by hand. After the website's engine changes, run the script and commit the result; `npm test` fails while the copy is stale.
+- `src/core/controller.ts` mirrors the website's second script function by function. It writes a view model (`V`) instead of the DOM; screens in `src/ui/` render it. When the website's UI changes, make the matching change here.
+- `src/core/svg.ts` holds the website's SVG builders (keyboards, staves, score); they return SVG strings drawn with react-native-svg.
+- `src/core/audio.ts` is the website's Web Audio code on `react-native-audio-api`.
+- `modules/coremidi` is a local Expo module (Swift, CoreMIDI) for USB and Bluetooth MIDI input.
+- There is no `ios/` folder in git: `expo prebuild` generates it. Configure native things in `app.json`.
+- No Expo Router: `App.tsx` switches between the screens on `V.view`.
+
+Checks: `npm run typecheck`, `npm test`. To look at screens without a device, `npx expo export --platform web` and open the result in a browser; the web build is for testing only.
