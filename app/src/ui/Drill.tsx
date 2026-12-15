@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { F } from '../core/theme';
 import { useStore } from '../core/store';
 import * as C from '../core/controller';
-import { Badge, Btn, Chip, Field, Grid, Full, H2, Panel, Row, Select, T, Xml, useC } from './kit';
+import { Badge, Btn, Chip, Field, Grid, Full, H2, MultiSelect, Panel, Row, Select, T, Xml, useC } from './kit';
 import { KbPicture } from './music';
 import { BelowFold, Screen } from './screen';
 import { MidiButtons, MidiStatus, instOptions } from './Main';
@@ -70,11 +70,11 @@ export function Drill() {
           <Row>
             <Field label="Drill"><Select value={DR.kind} onChange={C.drill.kind} options={C.drill.kinds()} /></Field>
             <Field label="Order"><Select value={DR.order} onChange={C.drill.order} options={[{ value: 'smart', label: 'Adaptive: weakest most often' }, { value: 'fifths', label: 'Circle of fifths' }, { value: 'chrom', label: 'Up by half steps' }, { value: 'shuf', label: 'Shuffled' }]} /></Field>
+            {o.tonicsHidden ? null : <Field label="Keys"><MultiSelect a11y="Keys to drill" text={o.tonicsText} options={o.tonics.map((q: any) => ({ value: q.k, label: q.label, on: q.on }))} onToggle={C.drill.tonic} /></Field>}
             {o.tempoHidden ? null : <Field label="Tempo"><Select value={DR.bpm} onChange={v => C.drill.tempo(+v)} options={[60, 72, 80, 90, 100, 120].map(b => ({ value: b, label: b + ' BPM' }))} /></Field>}
             {o.dirHidden ? null : <Field label="Direction"><Select value={DR.dir} onChange={C.drill.dir} options={[{ value: 'up', label: 'Up one octave' }, { value: 'updown', label: 'Up and back down' }]} /></Field>}
             <Field label="Sound"><Select value={S.inst} onChange={C.setInst} options={instOptions()} /></Field>
           </Row>
-          {o.tonicsHidden ? null : <Row><T small>Keys</T>{o.tonics.map((q: any) => <Chip key={q.k} tog label={q.label} pressed={q.on} style={{ minHeight: 34 }} onPress={() => C.drill.tonic(q.k)} />)}</Row>}
           {o.qualHidden ? null : <Row><T small>{o.qualText}</T>{o.quals.map((q: any) => <Chip key={q.k} tog label={q.label} pressed={q.on} style={{ minHeight: 34 }} onPress={() => C.drill.qual(q.k)} />)}</Row>}
           {V.inst.t ? <T small warn={V.inst.warn}>{V.inst.t}</T> : null}
         </Panel>

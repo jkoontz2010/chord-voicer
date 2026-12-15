@@ -112,6 +112,40 @@ export const Swatches = ({ playing }: { playing?: boolean }) => {
   return <View style={{ flexDirection: 'row', gap: 14, flexWrap: 'wrap' }}>{sw(c.lh, 'Left hand')}{sw(c.rh, 'Right hand')}{sw(c.mel, 'Melody')}{playing ? sw(c.accent, 'What you are playing', true) : null}</View>;
 };
 
+/* a select that takes several choices: shows a summary; a tap opens a list that stays open while you tick, until Done */
+export function MultiSelect({ text, options, onToggle, a11y }: { text: string; options: { value: string; label: string; on: boolean }[]; onToggle: (v: string) => void; a11y?: string }) {
+  const c = useC(), [open, setOpen] = useState(false), { height } = useWindowDimensions();
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={() => setOpen(true)}
+        style={{ borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 10, minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
+        <Text numberOfLines={1} style={{ fontFamily: F.body, fontSize: 16, color: c.ink, flexShrink: 1 }}>{text}</Text>
+        <Text style={{ fontSize: 11, color: c.muted }}>▼</Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape', 'portrait-upside-down', 'landscape-left', 'landscape-right']}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center', padding: 24 }} onPress={() => setOpen(false)}>
+          <Pressable onPress={() => {}} style={{ backgroundColor: c.surface, borderRadius: 14, borderWidth: 1, borderColor: c.line, maxHeight: height * .8, minWidth: 280, maxWidth: 480, overflow: 'hidden' }}>
+            <ScrollView contentContainerStyle={{ paddingVertical: 6 }}>
+              {options.map(o => (
+                <Pressable key={o.value} accessibilityRole="checkbox" accessibilityState={{ checked: o.on }} onPress={() => onToggle(o.value)}
+                  style={({ pressed }) => ({ paddingVertical: 11, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: pressed ? c.accent10 : 'transparent' })}>
+                  <Text style={{ width: 16, color: c.accent, fontSize: 15 }}>{o.on ? '✓' : ''}</Text>
+                  <Text style={{ fontFamily: o.on ? F.bodySemi : F.body, fontSize: 16, color: c.ink, flexShrink: 1 }}>{o.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+            <View style={{ borderTopWidth: 1, borderColor: c.line, padding: 10, alignItems: 'flex-end' }}>
+              <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={{ backgroundColor: c.accent, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 18, minHeight: 38, justifyContent: 'center' }}>
+                <Text style={{ fontFamily: F.bodySemi, fontSize: 16, color: c.accentInk }}>Done</Text>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 export type Opt = { value?: any; label?: string; disabled?: boolean; group?: string };
 /* a <select>: shows the chosen option; a tap opens the list */
 export function Select({ value, options, onChange, placeholder, style, a11y, wide }: { value?: any; options: Opt[]; onChange: (v: any) => void; placeholder?: string; style?: StyleProp<ViewStyle>; a11y?: string; wide?: boolean }) {

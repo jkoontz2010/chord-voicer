@@ -55,7 +55,7 @@ button{cursor:pointer}
 .btn:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 select,input[type=text]{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;min-height:38px;max-width:100%}
-label.field{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted);font-weight:500}
+label.field,div.field{display:flex;flex-direction:column;gap:4px;font-size:.82rem;color:var(--muted);font-weight:500}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px}
 .seg button{border:0;background:transparent;border-radius:999px;padding:6px 14px;font-weight:500;min-height:34px}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
@@ -260,7 +260,14 @@ h2.tview{font-size:1.5rem}
 .dmsg.good{color:var(--rh)}
 .dmsg.bad{color:var(--warn)}
 #dKeys .chip{min-width:44px;min-height:34px}
-#dQuals .chip,#dTonics .chip{min-height:34px}
+#dQuals .chip{min-height:34px}
+.msel{position:relative}
+.msel summary{list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 28px 7px 10px;min-height:38px;display:flex;align-items:center;position:relative;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.msel summary::-webkit-details-marker{display:none}
+.msel summary::after{content:'▾';position:absolute;right:10px;color:var(--muted)}
+.msel-pop{position:absolute;z-index:20;top:calc(100% + 4px);left:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(4,auto);gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.msel-pop [data-t="all"]{grid-column:1/-1}
+#dTonics .chip{min-height:34px;min-width:48px}
 #dKeys .chip{position:relative;overflow:hidden}
 #dKeys .chip i{position:absolute;left:0;bottom:0;height:3px;background:var(--lv)}
 .lv-work{--lv:var(--warn)} .lv-learn{--lv:var(--lh)} .lv-master{--lv:var(--rh)} .lv-new{--lv:var(--line)}
@@ -592,11 +599,11 @@ h2.tview{font-size:1.5rem}
     <div class="row">
       <label class="field">Drill <select id="dKind"></select></label>
       <label class="field">Order <select id="dOrder"><option value="smart">Adaptive: weakest most often</option><option value="fifths">Circle of fifths</option><option value="chrom">Up by half steps</option><option value="shuf">Shuffled</option></select></label>
+      <div class="field" id="dTonicWrap" hidden>Keys <details class="msel" id="dTonicSel"><summary id="dTonicSum">All keys</summary><div class="msel-pop" id="dTonics" role="group" aria-label="Keys to drill"></div></details></div>
       <label class="field" id="dTempoWrap" hidden>Tempo <select id="dTempo"><option value="60">60 BPM</option><option value="72">72 BPM</option><option value="80">80 BPM</option><option value="90">90 BPM</option><option value="100">100 BPM</option><option value="120">120 BPM</option></select></label>
       <label class="field" id="dDirWrap">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
       <label class="field">Sound <select id="dInstSel"></select></label>
     </div>
-    <div class="row" id="dTonicWrap" hidden><span class="small">Keys</span><div class="row" id="dTonics" role="group" aria-label="Keys to drill"></div></div>
     <div class="row" id="dQualWrap" hidden><span class="small" id="dQualText">Chords to drill</span><div class="row" id="dQuals" role="group" aria-label="Chords to drill"></div></div>
     <p class="small" id="dInstStatus" hidden></p>
   </section>
@@ -4309,7 +4316,7 @@ function drillRender(){
   $('dDirWrap').hidden=!!(d.variants||d.set);$('dQualWrap').hidden=!d.variants;$('dTempoWrap').hidden=!d.time;$('dTempo').value=String(DR.bpm);
   $('dQualText').textContent=d.seq&&!d.exact?'Progressions to drill':d.time?'Patterns to drill':d.degree?'Chords to drill':d.exact&&d.seq?'Hand positions':'Chords to drill';
   $('dTonicWrap').hidden=!d.pickKeys;
-  if(d.pickKeys){const tk=dTonics();$('dTonics').innerHTML='<button type="button" class="chip tog" data-t="all" aria-pressed="'+!tk+'">All keys</button>'+DRILL_ORDERS.fifths.map(t=>'<button type="button" class="chip tog" data-t="'+t+'" aria-pressed="'+!!(tk&&tk.includes(t))+'">'+esc(MAJ_TONIC[t])+'</button>').join('');}
+  if(d.pickKeys){const tk=dTonics();$('dTonicSum').textContent=tk?tk.map(t=>MAJ_TONIC[t]).join(', '):'All keys';$('dTonics').innerHTML='<button type="button" class="chip tog" data-t="all" aria-pressed="'+!tk+'">All keys</button>'+DRILL_ORDERS.fifths.map(t=>'<button type="button" class="chip tog" data-t="'+t+'" aria-pressed="'+!!(tk&&tk.includes(t))+'">'+esc(MAJ_TONIC[t])+'</button>').join('');}
   if(d.variants)$('dQuals').innerHTML=Object.keys(d.variants).map(k=>'<button type="button" class="chip tog" data-q="'+k+'" aria-pressed="'+q.includes(k)+'">'+esc(d.variants[k].name)+'</button>').join('');
   $('dShow').setAttribute('aria-pressed',String(DR.show));$('dShow').textContent=DR.show?'Hide the notes':'Show the notes';
   const c=dCur(),ns=dNotes(c),hs=c.hands,v={T:null,lh:DR.show&&(hs||it.time)?ns.filter((_,i)=>!hs||hs[i]==='lh'):[],rh:DR.show&&!it.time?ns.filter((_,i)=>!hs||hs[i]==='rh'):[]};
@@ -4522,6 +4529,7 @@ function drillInit(){
     if(!next.length)return;                 /* always at least one kind of chord */
     DR.quals[DR.kind]=next;const l=dList();drillSet(l.includes(DR.cur)?DR.cur:l.find(x=>x.split(':')[0]===String(DR.item.tonic)));
   };
+  document.addEventListener('click',e=>{const m=$('dTonicSel');if(m.open&&!e.composedPath().includes(m))m.open=false;});
   $('dTonics').onclick=e=>{   /* all keys, or the ones picked: the first tap picks one key, later taps add or remove */
     const b=e.target.closest('[data-t]');if(!b)return;
     const tk=dTonics()||[],t=+b.dataset.t;
