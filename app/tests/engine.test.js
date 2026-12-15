@@ -61,3 +61,16 @@ test('every drill has the same items as the website', () => {
   same(Object.keys(app.DRILLS), Object.keys(site.DRILLS));
   for (const id of Object.keys(app.DRILLS)) same(app.drillKeys(id), site.drillKeys(id), id);
 });
+
+test('the progression drill can be limited to chosen keys', () => {
+  const tonics = k => [...new Set(app.drillKeys('progs', 'fifths', ['p251'], k).map(x => +x.split(':')[0]))];
+  assert.deepStrictEqual(tonics([2]), [2]);
+  assert.deepStrictEqual(tonics([5, 0, 7]), [0, 7, 5]);            /* round the circle of fifths */
+  assert.deepStrictEqual(tonics([5, 0, 7].concat([2])).length, 4);
+  assert.strictEqual(tonics(null).length, 12);                      /* none picked: all twelve */
+  assert.strictEqual(tonics([]).length, 12);
+  assert.strictEqual(tonics([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]).length, 12);
+  assert.strictEqual(app.drillKeys('progs', 'fifths', ['p251', 'p1564'], [9]).length, 2);
+  assert.strictEqual(app.drillKeys('major', 'fifths', null, [9]).length, 12);   /* only drills with pickKeys */
+  same(app.drillKeys('progs', 'chrom', ['p251'], [4, 9]), site.drillKeys('progs', 'chrom', ['p251'], [4, 9]));
+});

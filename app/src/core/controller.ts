@@ -15,7 +15,7 @@ import * as Midi from './midi';
 const { GENRES, STRATEGIES, HARMONY, analyze, metroTake, cleanMelody, noteName, makeKey, symbol, mod, clamp, pitchOf, decimate, hzToMidi, notesFromFrames,
   parseMidi, rateParts, songInput, partNotes, chordPart, TEACH, LESSONS, LESSON_251, teachSteps, TEACH_IDEAS, TEACH_IDEAS_IV, TEACH_IDEAS_ZAN, FIFTHS_ORDER,
   DRILLS, DRILL_LEARN, DRILL_ORDERS, ROOTLESS, INVERSIONS, ORDINALS, EAR, MAJ_TONIC, pcName, nameOct, keyChord,
-  drillQuals, drillKeys, drillItem, drillStart, drillFeed, drillChordFeed, drillSetFeed, drillSeqFeed, drillEarFeed, drillShapeFeed, drillShellFeed, drillTimeFeed,
+  drillQuals, drillTonics, drillKeys, drillItem, drillStart, drillFeed, drillChordFeed, drillSetFeed, drillSeqFeed, drillEarFeed, drillShapeFeed, drillShellFeed, drillTimeFeed,
   drillNext, drillPick, drillEase, drillMastery, drillLevel, drillPace, drillLearn, drillProblems, drillWeakest, drillKept, focusStart, focusNext,
   FLASH, KEY_PATHS, KEY_PATH_ORDER, flashDecks, flashKeys, flashCard } = E;
 
@@ -848,9 +848,9 @@ export const teach = {
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY = 'chordVoicer.drill', DLO = 53, DHI = 77;
-export const DR: any = { open: false, go: null, bpm: 80, clicks: [], focus: null, cool: 0, fnote: '', kind: 'major', order: 'smart', stats: {}, recent: [], t0: 0, pslips: 0, scored: false, dir: 'up', show: false, done: {}, cur: '0', quals: null, rearm: false, settle: null, item: null, st: null, wait: null, hear: [], held: new Set(), latch: new Set() };
+export const DR: any = { open: false, go: null, bpm: 80, clicks: [], focus: null, cool: 0, fnote: '', kind: 'major', order: 'smart', stats: {}, recent: [], t0: 0, pslips: 0, scored: false, dir: 'up', show: false, done: {}, cur: '0', quals: null, tonics: null, rearm: false, settle: null, item: null, st: null, wait: null, hear: [], held: new Set(), latch: new Set() };
 function drillRestore() {
-  try { const s = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (s) { ['kind', 'order', 'dir', 'show', 'done', 'cur', 'quals', 'stats', 'bpm'].forEach(k => { if (s[k] != null) DR[k] = s[k]; }); if (s.stats == null) DR.order = 'smart'; if (s.cur == null && s.tonic != null) DR.cur = String(s.tonic); } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (s) { ['kind', 'order', 'dir', 'show', 'done', 'cur', 'quals', 'tonics', 'stats', 'bpm'].forEach(k => { if (s[k] != null) DR[k] = s[k]; }); if (s.stats == null) DR.order = 'smart'; if (s.cur == null && s.tonic != null) DR.cur = String(s.tonic); } } catch (e) {}
   if (!DRILLS[DR.kind]) DR.kind = 'major';
   if (!['smart', 'fifths', 'chrom', 'shuf'].includes(DR.order)) DR.order = 'smart';
   if (typeof DR.stats !== 'object' || !DR.stats) DR.stats = {};
@@ -858,18 +858,20 @@ function drillRestore() {
   if (![60, 72, 80, 90, 100, 120].includes(+DR.bpm)) DR.bpm = 80;
   if (typeof DR.done !== 'object' || !DR.done) DR.done = {};
   if (typeof DR.quals !== 'object' || !DR.quals) DR.quals = {};
+  if (typeof DR.tonics !== 'object' || !DR.tonics) DR.tonics = {};
 }
-function drillSave() { try { localStorage.setItem(DKEY, JSON.stringify({ kind: DR.kind, order: DR.order, dir: DR.dir, show: DR.show, done: DR.done, cur: DR.cur, quals: DR.quals, stats: DR.stats, bpm: DR.bpm })); } catch (e) {} }
+function drillSave() { try { localStorage.setItem(DKEY, JSON.stringify({ kind: DR.kind, order: DR.order, dir: DR.dir, show: DR.show, done: DR.done, cur: DR.cur, quals: DR.quals, tonics: DR.tonics, stats: DR.stats, bpm: DR.bpm })); } catch (e) {} }
 const dChord = () => !!DRILLS[DR.kind].chord;
 const dQuals = () => drillQuals(DR.kind, DR.quals[DR.kind]);
-const dList = (): string[] => drillKeys(DR.kind, DR.order, dQuals());
+const dTonics = (): number[] | null => drillTonics(DR.kind, DR.tonics[DR.kind]);
+const dList = (): string[] => drillKeys(DR.kind, DR.order, dQuals(), DR.tonics[DR.kind]);
 const dId = (k: string) => drillItem(DR.kind, k, DR.dir).id;
 const dDone = (k: string) => !!DR.done[dId(k)];
 const dNum = (it: any) => ['', 'one', 'two', 'three', 'four', 'five'][it.offs.length] || it.offs.length;
 const dSmart = () => DR.order === 'smart';
 const dRec = (k: string) => DR.stats[dId(k)];
 const dPct = (k: string) => Math.round(100 * drillMastery(dRec(k), Date.now()));
-const dSig = () => DR.kind + '|' + DR.dir + '|' + dQuals().join(',');
+const dSig = () => DR.kind + '|' + DR.dir + '|' + dQuals().join(',') + '|' + (dTonics() || []).join(',');
 function focusBegin(keys: string[], note: string) {
   DR.focus = focusStart(keys, 4, 8); DR.focus.sig = dSig(); DR.focus.from = {};
   keys.forEach(k => { DR.focus.from[k] = dPct(k); });
@@ -968,6 +970,9 @@ function drillRender() {
   o.resetHidden = dSmart();
   o.dirHidden = !!(d.variants || d.set); o.qualHidden = !d.variants; o.tempoHidden = !d.time;
   o.qualText = d.seq && !d.exact ? 'Progressions to drill' : d.time ? 'Patterns to drill' : d.degree ? 'Chords to drill' : d.exact && d.seq ? 'Hand positions' : 'Chords to drill';
+  const tk = dTonics();
+  o.tonicsHidden = !d.pickKeys;
+  o.tonics = d.pickKeys ? [{ k: 'all', label: 'All keys', on: !tk }].concat(DRILL_ORDERS.fifths.map((t: number) => ({ k: String(t), label: MAJ_TONIC[t], on: !!(tk && tk.includes(t)) }))) : [];
   o.quals = d.variants ? Object.keys(d.variants).map(k => ({ k, label: d.variants[k].name, on: q.includes(k) })) : [];
   o.show = DR.show ? 'Hide the notes' : 'Show the notes'; o.showOn = !!DR.show;
   const c = dCur(), ns = dNotes(c), hs = c.hands, v = { T: null, lh: DR.show && (hs || it.time) ? ns.filter((_: any, i: number) => !hs || hs[i] === 'lh') : [], rh: DR.show && !it.time ? ns.filter((_: any, i: number) => !hs || hs[i] === 'rh') : [] };
@@ -1169,6 +1174,11 @@ export const drill = {
     const q = dQuals(), next = q.includes(k) ? q.filter((x: string) => x !== k) : q.concat(k);
     if (!next.length) return;                 /* always at least one kind of chord */
     DR.quals[DR.kind] = next; const l = dList(); drillSet(l.includes(DR.cur) ? DR.cur : l.find(x => x.split(':')[0] === String(DR.item.tonic)));
+  },
+  tonic(k: string) {   /* all keys, or the ones picked: the first tap picks one key, later taps add or remove */
+    const tk = dTonics() || [], t = +k;
+    DR.tonics[DR.kind] = k === 'all' ? null : tk.includes(t) ? tk.filter(x => x !== t) : tk.concat(t);
+    const l = dList(); drillSet(l.includes(DR.cur) ? DR.cur : l.find(x => x.split(':')[0] === String(DR.item.tonic)));
   },
   show() { DR.show = !DR.show; drillSave(); drillRender(); },
   hear: drillHear,
