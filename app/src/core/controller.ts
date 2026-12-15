@@ -971,7 +971,7 @@ function drillRender() {
   o.dirHidden = !!(d.variants || d.set); o.qualHidden = !d.variants; o.tempoHidden = !d.time;
   o.qualText = d.seq && !d.exact ? 'Progressions to drill' : d.time ? 'Patterns to drill' : d.degree ? 'Chords to drill' : d.exact && d.seq ? 'Hand positions' : 'Chords to drill';
   const tk = dTonics();
-  o.tonicsHidden = !d.pickKeys;
+  o.tonicsHidden = !d.pickKeys; o.tonicsText = tk ? tk.map((t: number) => MAJ_TONIC[t]).join(', ') : 'All keys';
   o.tonics = d.pickKeys ? [{ k: 'all', label: 'All keys', on: !tk }].concat(DRILL_ORDERS.fifths.map((t: number) => ({ k: String(t), label: MAJ_TONIC[t], on: !!(tk && tk.includes(t)) }))) : [];
   o.quals = d.variants ? Object.keys(d.variants).map(k => ({ k, label: d.variants[k].name, on: q.includes(k) })) : [];
   o.show = DR.show ? 'Hide the notes' : 'Show the notes'; o.showOn = !!DR.show;
