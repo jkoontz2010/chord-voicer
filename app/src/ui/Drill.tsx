@@ -74,6 +74,7 @@ export function Drill() {
             {o.dirHidden ? null : <Field label="Direction"><Select value={DR.dir} onChange={C.drill.dir} options={[{ value: 'up', label: 'Up one octave' }, { value: 'updown', label: 'Up and back down' }]} /></Field>}
             <Field label="Sound"><Select value={S.inst} onChange={C.setInst} options={instOptions()} /></Field>
           </Row>
+          {o.tonicsHidden ? null : <Row><T small>Keys</T>{o.tonics.map((q: any) => <Chip key={q.k} tog label={q.label} pressed={q.on} style={{ minHeight: 34 }} onPress={() => C.drill.tonic(q.k)} />)}</Row>}
           {o.qualHidden ? null : <Row><T small>{o.qualText}</T>{o.quals.map((q: any) => <Chip key={q.k} tog label={q.label} pressed={q.on} style={{ minHeight: 34 }} onPress={() => C.drill.qual(q.k)} />)}</Row>}
           {V.inst.t ? <T small warn={V.inst.warn}>{V.inst.t}</T> : null}
         </Panel>

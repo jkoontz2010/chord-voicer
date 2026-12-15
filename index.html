@@ -260,7 +260,7 @@ h2.tview{font-size:1.5rem}
 .dmsg.good{color:var(--rh)}
 .dmsg.bad{color:var(--warn)}
 #dKeys .chip{min-width:44px;min-height:34px}
-#dQuals .chip{min-height:34px}
+#dQuals .chip,#dTonics .chip{min-height:34px}
 #dKeys .chip{position:relative;overflow:hidden}
 #dKeys .chip i{position:absolute;left:0;bottom:0;height:3px;background:var(--lv)}
 .lv-work{--lv:var(--warn)} .lv-learn{--lv:var(--lh)} .lv-master{--lv:var(--rh)} .lv-new{--lv:var(--line)}
@@ -596,6 +596,7 @@ h2.tview{font-size:1.5rem}
       <label class="field" id="dDirWrap">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
       <label class="field">Sound <select id="dInstSel"></select></label>
     </div>
+    <div class="row" id="dTonicWrap" hidden><span class="small">Keys</span><div class="row" id="dTonics" role="group" aria-label="Keys to drill"></div></div>
     <div class="row" id="dQualWrap" hidden><span class="small" id="dQualText">Chords to drill</span><div class="row" id="dQuals" role="group" aria-label="Chords to drill"></div></div>
     <p class="small" id="dInstStatus" hidden></p>
   </section>
@@ -2104,7 +2105,7 @@ const DRILLS={
   sevenths:{name:'Seventh chords',noun:'chord',chord:true,variants:SEVENTHS,defaults:['maj7','min7'],fing:['1235','5321']},
   shells:{name:'Shell voicings',noun:'shell',chord:true,shell:true,exact:true,variants:SHELLS,defaults:['maj7','dom7','min7'],range:[36,72]},
   numbers:{name:'Chords by number in a key',help:"The prompt names a chord by its number in a major key: I, IV and V are major, ii, iii and vi are minor, vii° is diminished. Work out which chord that is and hold it, in any octave and any inversion. The chord's name is not shown until you have played it, because finding it is the drill. Pick which numbers to drill above. Show the notes gives the answer.",noun:'chord',chord:true,degree:true,variants:DEGREES,defaults:Object.keys(DEGREES),fing:['135','531']},
-  progs:{name:'Progressions in every key',help:'Play each chord of the progression in turn, in the key shown. A chord counts once all its notes are down together and nothing else is; the next one is asked for straight away. Notes the two chords share can stay held, and that is the aim: pick the inversion closest to where your hand already is. At the end you are told how many shared notes stayed on the same key. Show the notes draws the closest path.',noun:'progression',chord:true,seq:true,variants:PROGS,defaults:['p1564','p251']},
+  progs:{name:'Progressions in every key',pickKeys:true,help:'Play each chord of the progression in turn, in the key shown. A chord counts once all its notes are down together and nothing else is; the next one is asked for straight away. Notes the two chords share can stay held, and that is the aim: pick the inversion closest to where your hand already is. At the end you are told how many shared notes stayed on the same key. Show the notes draws the closest path.',noun:'progression',chord:true,seq:true,variants:PROGS,defaults:['p1564','p251']},
   chains:{name:'ii–V–I shell chains',help:'Three shells in a row, ii, V and I, at exact keys. Type A starts the ii chord with root and 7th in the left hand and the 3rd in the right; type B starts with root and 3rd in the left hand and the 7th in the right. Either way the hand shape swaps on V and swaps back on I, so the 7th of each chord falls a half step to the 3rd of the next while the other guide tone stays where it is. Hold each shell until the next is asked for; a wrong octave is a slip.',noun:'chain',chord:true,seq:true,exact:true,variants:CHAINS,defaults:['a','b'],range:[36,72]},
   flash:{name:'Inversions, timed',help:'The prompt names a triad and an inversion. Play the three notes close together, inside an octave, with the named note at the bottom. Any octave counts. The right notes in the wrong order are a slip, and so are notes spread wide. The time from the prompt to the chord is shown each go, and quick goes score higher; aim for about a second.',noun:'chord',chord:true,shape:true,timed:true,variants:{maj:TRIADS.maj,min:TRIADS.min,dim:TRIADS.dim,aug:TRIADS.aug},defaults:['maj','min']},
   natminor:{name:'Natural minor scales',help:'Start on the first note in any octave and play up the scale. A wrong note is counted and the drill waits for the right one; going back to the first note starts again. Natural minor has the same notes as the major scale a minor 3rd up. Show the notes gives the usual fingering.',noun:'scale',steps:[0,2,3,5,7,8,10,12],label:t=>MIN_TONIC[t]+' natural minor',tonicName:t=>MIN_TONIC[t],fing:SCALE_FING_MIN},
@@ -2141,9 +2142,15 @@ function drillQuals(kind,quals){
   const q=Object.keys(d.variants).filter(k=>Array.isArray(quals)&&quals.includes(k));
   return q.length?q:d.defaults.slice();
 }
+/* the keys a drill is limited to, for drills that let you pick them (pickKeys). null means all twelve. */
+function drillTonics(kind,tonics){
+  const d=DRILLS[kind];if(!d||!d.pickKeys||!Array.isArray(tonics))return null;
+  const t=DRILL_ORDERS.fifths.filter(x=>tonics.map(Number).includes(x));
+  return t.length&&t.length<12?t:null;
+}
 /* everything the drill can ask for, as keys, in the order it will ask. Scales: "7". Chords: "7:min". */
-function drillKeys(kind,order,quals){
-  const d=DRILLS[kind],roots=DRILL_ORDERS[order]||DRILL_ORDERS.fifths;
+function drillKeys(kind,order,quals,tonics){
+  const d=DRILLS[kind],pick=drillTonics(kind,tonics),roots=(DRILL_ORDERS[order]||DRILL_ORDERS.fifths).filter(t=>!pick||pick.includes(t));
   if(d.set)return roots.filter(t=>d.steps.some(st=>isBlackPc(t+st))).map(String);   /* C major has none to find */
   if(!d.variants)return roots.map(String);
   const q=drillQuals(kind,quals),out=[];
@@ -2707,7 +2714,7 @@ const KEY_PATHS={
     }}
 };
 const KEY_PATH_ORDER=['sharps','flats','relative','parallel','renumber','homes'];
-if(typeof module!=='undefined')module.exports={KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillTonics,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -4184,8 +4191,8 @@ function teachInit(){
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY='chordVoicer.drill',DLO=53,DHI=77;
-const DR={open:false,go:null,bpm:80,clicks:[],focus:null,cool:0,fnote:'',kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
-try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals','stats','bpm'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.stats==null)DR.order='smart';if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
+const DR={open:false,go:null,bpm:80,clicks:[],focus:null,cool:0,fnote:'',kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,tonics:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
+try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals','tonics','stats','bpm'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.stats==null)DR.order='smart';if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
 if(!DRILLS[DR.kind])DR.kind='major';
 if(!['smart','fifths','chrom','shuf'].includes(DR.order))DR.order='smart';
 if(typeof DR.stats!=='object'||!DR.stats)DR.stats={};
@@ -4193,17 +4200,19 @@ if(DR.dir!=='updown')DR.dir='up';
 if(![60,72,80,90,100,120].includes(+DR.bpm))DR.bpm=80;
 if(typeof DR.done!=='object'||!DR.done)DR.done={};
 if(typeof DR.quals!=='object'||!DR.quals)DR.quals={};
-function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,cur:DR.cur,quals:DR.quals,stats:DR.stats,bpm:DR.bpm}));}catch(e){}}
+if(typeof DR.tonics!=='object'||!DR.tonics)DR.tonics={};
+function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,cur:DR.cur,quals:DR.quals,tonics:DR.tonics,stats:DR.stats,bpm:DR.bpm}));}catch(e){}}
 const dChord=()=>!!DRILLS[DR.kind].chord;
 const dQuals=()=>drillQuals(DR.kind,DR.quals[DR.kind]);
-const dList=()=>drillKeys(DR.kind,DR.order,dQuals());
+const dTonics=()=>drillTonics(DR.kind,DR.tonics[DR.kind]);
+const dList=()=>drillKeys(DR.kind,DR.order,dQuals(),DR.tonics[DR.kind]);
 const dId=k=>drillItem(DR.kind,k,DR.dir).id;
 const dDone=k=>!!DR.done[dId(k)];
 const dNum=it=>['','one','two','three','four','five'][it.offs.length]||it.offs.length;
 const dSmart=()=>DR.order==='smart';
 const dRec=k=>DR.stats[dId(k)];
 const dPct=k=>Math.round(100*drillMastery(dRec(k),Date.now()));
-const dSig=()=>DR.kind+'|'+DR.dir+'|'+dQuals().join(',');
+const dSig=()=>DR.kind+'|'+DR.dir+'|'+dQuals().join(',')+'|'+(dTonics()||[]).join(',');
 function focusBegin(keys,note){
   DR.focus=focusStart(keys,4,8);DR.focus.sig=dSig();DR.focus.from={};
   keys.forEach(k=>{DR.focus.from[k]=dPct(k);});
@@ -4299,6 +4308,8 @@ function drillRender(){
   $('dReset').hidden=dSmart();
   $('dDirWrap').hidden=!!(d.variants||d.set);$('dQualWrap').hidden=!d.variants;$('dTempoWrap').hidden=!d.time;$('dTempo').value=String(DR.bpm);
   $('dQualText').textContent=d.seq&&!d.exact?'Progressions to drill':d.time?'Patterns to drill':d.degree?'Chords to drill':d.exact&&d.seq?'Hand positions':'Chords to drill';
+  $('dTonicWrap').hidden=!d.pickKeys;
+  if(d.pickKeys){const tk=dTonics();$('dTonics').innerHTML='<button type="button" class="chip tog" data-t="all" aria-pressed="'+!tk+'">All keys</button>'+DRILL_ORDERS.fifths.map(t=>'<button type="button" class="chip tog" data-t="'+t+'" aria-pressed="'+!!(tk&&tk.includes(t))+'">'+esc(MAJ_TONIC[t])+'</button>').join('');}
   if(d.variants)$('dQuals').innerHTML=Object.keys(d.variants).map(k=>'<button type="button" class="chip tog" data-q="'+k+'" aria-pressed="'+q.includes(k)+'">'+esc(d.variants[k].name)+'</button>').join('');
   $('dShow').setAttribute('aria-pressed',String(DR.show));$('dShow').textContent=DR.show?'Hide the notes':'Show the notes';
   const c=dCur(),ns=dNotes(c),hs=c.hands,v={T:null,lh:DR.show&&(hs||it.time)?ns.filter((_,i)=>!hs||hs[i]==='lh'):[],rh:DR.show&&!it.time?ns.filter((_,i)=>!hs||hs[i]==='rh'):[]};
@@ -4510,6 +4521,12 @@ function drillInit(){
     const q=dQuals(),k=b.dataset.q,next=q.includes(k)?q.filter(x=>x!==k):q.concat(k);
     if(!next.length)return;                 /* always at least one kind of chord */
     DR.quals[DR.kind]=next;const l=dList();drillSet(l.includes(DR.cur)?DR.cur:l.find(x=>x.split(':')[0]===String(DR.item.tonic)));
+  };
+  $('dTonics').onclick=e=>{   /* all keys, or the ones picked: the first tap picks one key, later taps add or remove */
+    const b=e.target.closest('[data-t]');if(!b)return;
+    const tk=dTonics()||[],t=+b.dataset.t;
+    DR.tonics[DR.kind]=b.dataset.t==='all'?null:tk.includes(t)?tk.filter(x=>x!==t):tk.concat(t);
+    const l=dList();drillSet(l.includes(DR.cur)?DR.cur:l.find(x=>x.split(':')[0]===String(DR.item.tonic)));
   };
   $('dShow').onclick=()=>{DR.show=!DR.show;drillSave();drillRender();};
   $('dHear').onclick=drillHear;
