@@ -46,7 +46,8 @@
             "node_modules/@expo-google-fonts/ibm-plex-mono/500Medium/IBMPlexMono_500Medium.ttf"
           ]
         }
-      ]
+      ],
+      "./plugins/withNoScriptSandbox.js"
     ]
   }
 }
