@@ -300,6 +300,32 @@ h2.tview{font-size:1.5rem}
 .dnum tr.on{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 #dKeys .chip.done{background:var(--rh);border-color:var(--rh);color:#fff}
 #dKeys .chip[aria-current="true"]{outline:2px solid var(--accent);outline-offset:2px}
+/* explore: any GM sound, with a fingerboard for strings */
+#exploreView{max-width:760px;margin:0 auto;padding:14px 16px 48px;display:flex;flex-direction:column;gap:14px}
+.xplay{gap:10px}
+.xread{font:600 1.5rem/1 var(--mono);text-align:center;min-height:1.6rem;font-variant-numeric:tabular-nums}
+.xread small{font-size:.8rem;color:var(--muted);font-weight:500;margin-left:8px}
+.xboard{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;height:min(62vh,560px);min-height:320px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.xstr{position:relative;display:flex;flex-direction:column;border-radius:10px;overflow:hidden;border:1px solid var(--key-line);background:var(--key-white)}
+.xstr .xopen{flex:0 0 auto;height:40px;display:flex;align-items:center;justify-content:center;font:600 .95rem var(--mono);background:var(--ink);color:var(--bg);border:0;border-radius:0;touch-action:manipulation}
+.xstr .xopen[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.xstr .xfb{position:relative;flex:1 1 auto}
+.xstr .xfb::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--key-line);pointer-events:none}
+.xcell{position:absolute;left:0;right:0;border-top:1px solid color-mix(in srgb,var(--key-line) 60%,transparent);display:flex;align-items:center;padding-left:6px;font:500 .66rem var(--mono);color:#5d6a67;pointer-events:none}
+.xcell.acc{background:color-mix(in srgb,var(--key-black) 12%,transparent)}
+.xcell.on{background:color-mix(in srgb,var(--mel) 30%,transparent)}
+.xdot{position:absolute;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:var(--mel);opacity:.85;pointer-events:none}
+.xkb{height:170px}
+.xkb .w,.xkb .b{touch-action:none}
+.xbow{position:relative;height:72px;border-radius:12px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;text-align:center;padding:0 12px;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.xbow span{position:relative;z-index:1;font-size:.85rem;color:var(--muted)}
+.xbow i{position:absolute;left:0;top:0;bottom:0;width:0;background:color-mix(in srgb,var(--accent) 28%,transparent)}
+.xslide{display:flex;align-items:center;gap:10px;font-size:.9rem}
+.xslide input[type=range]{flex:1;min-width:120px;height:32px;accent-color:var(--accent)}
+.xslide output{min-width:4.5em;text-align:right;font:500 .8rem var(--mono);color:var(--muted)}
+.xgrid{display:grid;gap:14px}
+.xctl{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.xctl .seg{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -317,6 +343,7 @@ h2.tview{font-size:1.5rem}
       <button class="btn" id="teachBtn" type="button">Teaching mode</button>
       <button class="btn" id="drillBtn" type="button">Drills</button>
       <button class="btn" id="flashBtn" type="button">Flash cards</button>
+      <button class="btn" id="exploreBtn" type="button">Explore</button>
       <button class="btn primary" id="midiBtn" type="button">Connect MIDI piano</button>
     </div>
   </header>
@@ -682,6 +709,71 @@ h2.tview{font-size:1.5rem}
   <section class="panel" id="fRef" hidden aria-label="Reference: the chosen numbers in every key">
     <div><h2>The chosen numbers in every key</h2><p class="small">Each number you picked and the chord it is, round the circle of fifths. The key on the card is marked once you have answered. Scroll back up to be tested on them.</p></div>
     <div class="dnum-wrap" id="fRefTable"></div>
+  </section>
+</div>
+
+<div id="exploreView" hidden>
+  <div class="row spread">
+    <div>
+      <h2 class="tview">Explore</h2>
+      <p class="small">Try any General MIDI sound. Strings get a fingerboard: put a finger on a string, slide it to change pitch, rock it for vibrato.</p>
+    </div>
+    <div class="row">
+      <button class="btn" id="xMidi" type="button">Connect MIDI</button>
+      <button class="btn primary" id="xClose" type="button">Back to editing</button>
+    </div>
+  </div>
+  <section class="panel" aria-label="Sound">
+    <div class="row">
+      <label class="field">Sound <select id="xSound"></select></label>
+      <label class="field">Sound set <select id="xSet"></select></label>
+    </div>
+    <p class="small status" id="xStatus" role="status" aria-live="polite"></p>
+  </section>
+  <section class="panel xplay" aria-label="Play">
+    <div class="row spread">
+      <div class="seg" role="group" aria-label="Play with">
+        <button type="button" id="xSurfBoard" aria-pressed="true">Fingerboard</button>
+        <button type="button" id="xSurfKeys" aria-pressed="false">Keys</button>
+      </div>
+      <div class="row">
+        <button class="chip" id="xOctDown" type="button" aria-label="Octave down">−8va</button>
+        <span class="badge" id="xOct">0</span>
+        <button class="chip" id="xOctUp" type="button" aria-label="Octave up">+8va</button>
+      </div>
+    </div>
+    <div class="xread" id="xRead" aria-live="off">&nbsp;</div>
+    <div class="xboard" id="xBoard" aria-label="Fingerboard: touch a string, slide to change pitch"></div>
+    <div class="kb xkb" id="xKb" hidden aria-label="Keys: touch near the bottom of a key to play louder"></div>
+    <div class="xbow" id="xBow" hidden aria-label="Bow strip: move a finger back and forth to bow"><span>Bow here: move back and forth. Faster is louder.</span><i id="xBowMeter"></i></div>
+    <label class="xslide">Loudness <input type="range" id="xExpr" min="5" max="100" step="1"></label>
+  </section>
+  <section class="panel" aria-label="Violin controls">
+    <h2>Controls</h2>
+    <div class="xgrid">
+      <div class="xctl"><span class="small">Pitch</span>
+        <div class="seg" role="group" aria-label="Pitch snapping" id="xSnap">
+          <button type="button" data-v="off">Free</button><button type="button" data-v="soft">Guided</button><button type="button" data-v="notes">Exact notes</button>
+        </div></div>
+      <div class="xctl"><span class="small">Bowing</span>
+        <div class="seg" role="group" aria-label="Bowing" id="xBowing">
+          <button type="button" data-v="auto">Automatic</button><button type="button" data-v="strip">Bow strip</button>
+        </div></div>
+      <div class="xctl" id="xArtWrap"><span class="small">Articulation</span>
+        <div class="seg" role="group" aria-label="Articulation" id="xArt">
+          <button type="button" data-v="arco">Bowed</button><button type="button" data-v="pizz">Pizzicato</button><button type="button" data-v="trem">Tremolo</button>
+        </div></div>
+      <div class="xctl"><span class="small">Lines</span>
+        <button class="btn" id="xLegato" type="button" aria-pressed="true">Legato: slide between notes</button></div>
+      <label class="xslide">Vibrato <input type="range" id="xVib" min="0" max="60" step="1"><output id="xVibOut"></output></label>
+      <label class="xslide">Vibrato speed <input type="range" id="xVibRate" min="3" max="8" step=".1"><output id="xVibRateOut"></output></label>
+      <label class="xslide">Glide <input type="range" id="xGlide" min="0" max="400" step="5"><output id="xGlideOut"></output></label>
+      <label class="xslide">Room <input type="range" id="xRoom" min="0" max="100" step="1"><output id="xRoomOut"></output></label>
+    </div>
+    <p class="small" id="xHelp"></p>
+  </section>
+  <section class="panel" aria-label="About these sounds">
+    <p class="small">Sounds are the General MIDI sets from the midi-js-soundfonts project (MusyngKite, FluidR3 and FatBoy), downloaded the first time you pick one and kept in this browser. MusyngKite has the best solo violin of the three. With a MIDI keyboard: the pitch wheel bends ±2 semitones, the mod wheel adds vibrato, CC 11 or CC 7 sets loudness, and the sustain pedal holds notes.</p>
   </section>
 </div>
 
@@ -2965,6 +3057,7 @@ function cleanUp(){
 function dropDemo(){S.demo=false;if(S.song){S.song=null;songUi();}if(S.demoKey){S.demoKey=false;S.keySel='auto';$('keySel').value='auto';}}
 /* note capture */
 function noteOn(midi,vel,src){
+  if(XP.open){xNoteOn(midi,vel||.7);return;}   /* explore plays its own sound and never records */
   if(DR.open){lightKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);drillNote(midi,true);return;}   /* drills listen, they never record */
   if(TM.open&&!TM.rec){lightKey(midi,true);teachKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);return;}   /* teaching mode only records while its Record button is on */
   if(S.demo){S.notes=[];dropDemo();S.pins={};}
@@ -2979,6 +3072,7 @@ function noteOn(midi,vel,src){
   schedule();
 }
 function noteOff(midi){
+  if(XP.open){xNoteOff(midi);return;}
   if(DR.open){lightKey(midi,false);drillNote(midi,false);return;}
   if(TM.open&&!TM.rec){lightKey(midi,false);teachKey(midi,false);return;}
   lightKey(midi,false);
@@ -3291,11 +3385,12 @@ function setMidi(text,state){
 function hookInputs(){
   const names=[];
   midiAccess.inputs.forEach(inp=>{inp.onmidimessage=onMidi;if(inp.state!=='disconnected')names.push(inp.name||'MIDI device');});
-  if(names.length){setMidi('Listening to '+names.join(', ')+'. Play your melody.','live');$('midiBtn').textContent=$('dMidi').textContent='MIDI connected';}
-  else{setMidi('MIDI is on, but no piano was found. Plug it in and it will show up here.','warn');$('midiBtn').textContent=$('dMidi').textContent='Connect MIDI piano';}
+  if(names.length){setMidi('Listening to '+names.join(', ')+'. Play your melody.','live');$('midiBtn').textContent=$('dMidi').textContent=$('xMidi').textContent='MIDI connected';}
+  else{setMidi('MIDI is on, but no piano was found. Plug it in and it will show up here.','warn');$('midiBtn').textContent=$('dMidi').textContent='Connect MIDI piano';$('xMidi').textContent='Connect MIDI';}
 }
 function onMidi(e){
   const d=e.data;if(!d||d.length<3)return;
+  if(XP.open&&xMidi(d))return;   /* pitch wheel, mod wheel, loudness and pedal for explore */
   const cmd=d[0]&0xf0;
   if(cmd===0x90&&d[2]>0)noteOn(d[1],d[2]/127,'midi');
   else if(cmd===0x80||(cmd===0x90&&d[2]===0))noteOff(d[1]);
@@ -3317,9 +3412,10 @@ async function connectMidi(){
 /* on-screen keys */
 const KEYMAP='awsedftgyhujkolp;';
 function buildKb(){['kb','tKb'].forEach(id=>buildKbIn($(id)));}
-function buildKbIn(kb){
+function buildKbIn(kb,lo,hi){
   kb.innerHTML='';
-  const lo=S.base,hi=S.base+24,isB=n=>[1,3,6,8,10].includes(n%12);
+  if(lo==null){lo=S.base;hi=S.base+24;}
+  const isB=n=>[1,3,6,8,10].includes(n%12);
   const whites=[];for(let n=lo;n<=hi;n++)if(!isB(n))whites.push(n);
   whites.forEach(n=>{
     const k=document.createElement('div');k.className='w';k.dataset.m=n;
@@ -4732,6 +4828,390 @@ function flashInit(){
   if(location.hash==='#flash')flashOpen(true);
 }
 
+/* ---------- explore: any General MIDI sound, played from a fingerboard, keys or a MIDI keyboard ---------- */
+const GM_NAMES=['acoustic_grand_piano','bright_acoustic_piano','electric_grand_piano','honkytonk_piano','electric_piano_1','electric_piano_2','harpsichord','clavinet','celesta','glockenspiel','music_box','vibraphone','marimba','xylophone','tubular_bells','dulcimer','drawbar_organ','percussive_organ','rock_organ','church_organ','reed_organ','accordion','harmonica','tango_accordion','acoustic_guitar_nylon','acoustic_guitar_steel','electric_guitar_jazz','electric_guitar_clean','electric_guitar_muted','overdriven_guitar','distortion_guitar','guitar_harmonics','acoustic_bass','electric_bass_finger','electric_bass_pick','fretless_bass','slap_bass_1','slap_bass_2','synth_bass_1','synth_bass_2','violin','viola','cello','contrabass','tremolo_strings','pizzicato_strings','orchestral_harp','timpani','string_ensemble_1','string_ensemble_2','synth_strings_1','synth_strings_2','choir_aahs','voice_oohs','synth_choir','orchestra_hit','trumpet','trombone','tuba','muted_trumpet','french_horn','brass_section','synth_brass_1','synth_brass_2','soprano_sax','alto_sax','tenor_sax','baritone_sax','oboe','english_horn','bassoon','clarinet','piccolo','flute','recorder','pan_flute','blown_bottle','shakuhachi','whistle','ocarina','lead_1_square','lead_2_sawtooth','lead_3_calliope','lead_4_chiff','lead_5_charang','lead_6_voice','lead_7_fifths','lead_8_bass__lead','pad_1_new_age','pad_2_warm','pad_3_polysynth','pad_4_choir','pad_5_bowed','pad_6_metallic','pad_7_halo','pad_8_sweep','fx_1_rain','fx_2_soundtrack','fx_3_crystal','fx_4_atmosphere','fx_5_brightness','fx_6_goblins','fx_7_echoes','fx_8_scifi','sitar','banjo','shamisen','koto','kalimba','bagpipe','fiddle','shanai','tinkle_bell','agogo','steel_drums','woodblock','taiko_drum','melodic_tom','synth_drum','reverse_cymbal','guitar_fret_noise','breath_noise','seashore','bird_tweet','telephone_ring','helicopter','applause','gunshot'];
+const GM_FAMILIES=['Pianos','Chromatic percussion','Organs','Guitars','Basses','Solo strings','Ensembles','Brass','Reeds','Pipes','Synth leads','Synth pads','Synth effects','World','Percussion','Sound effects'];
+const GM_SETS={MusyngKite:'MusyngKite (best strings)',FluidR3_GM:'FluidR3',FatBoy:'FatBoy'};
+const GM_HOSTS=[GLEITZ,'https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/gh-pages/'];   /* same files; the second is a mirror if the first is blocked */
+const gmLabel=n=>{const s=n.replace(/__/g,' ').replace(/_/g,' ').replace(/\b(\d)\b/g,'$1');return s.charAt(0).toUpperCase()+s.slice(1);};
+/* sounds that hold while a key or finger is down: these loop their recording instead of dying away */
+const gmHeld=i=>(i>=16&&i<=23)||(i>=40&&i<=44)||(i>=48&&i<=54)||(i>=56&&i<=95)||(i>=109&&i<=111);
+const gmBowed=i=>(i>=40&&i<=44)||i===48||i===49||i===110;
+/* strings low to high; anything that is not a bowed string borrows the violin's */
+const XTUNE={violin:[55,62,69,76],fiddle:[55,62,69,76],viola:[48,55,62,69],cello:[36,43,50,57],contrabass:[28,33,38,43]};
+const XRANGE={violin:[55,103],fiddle:[55,100],viola:[48,93],cello:[36,81],contrabass:[28,67]};
+const XREACH=15;   /* semitones under each string: first to about seventh position */
+const XP=Object.assign({gm:'violin',set:'MusyngKite',surface:'board',snap:'soft',bowing:'auto',art:'arco',legato:true,expr:75,vib:22,vibRate:5.6,glide:70,room:30,oct:0,kbBase:55},(()=>{try{return JSON.parse(localStorage.getItem('chordVoicer.explore'))||{};}catch(e){return {};}})());
+XP.open=false;
+if(!GM_NAMES.includes(XP.gm))XP.gm='violin';
+if(!GM_SETS[XP.set])XP.set='MusyngKite';
+function xSave(){try{const o={};['gm','set','surface','snap','bowing','art','legato','expr','vib','vibRate','glide','room','oct','kbBase'].forEach(k=>o[k]=XP[k]);localStorage.setItem('chordVoicer.explore',JSON.stringify(o));}catch(e){}}
+const XB={};          /* sample banks by set/name */
+const XV=new Set();   /* sounding voices */
+const XM={bend:0,mod:0,sus:false,susHeld:new Set(),keys:new Map(),stack:[],mono:null};
+let xfx=null;
+function xStatus(t,warn){const el=$('xStatus');el.textContent=t||'';el.hidden=!t;el.classList.toggle('warn',!!warn);}
+/* a loop that does not click: the end of the loop is crossfaded into what comes just before its start */
+function xLoopBuf(a,ab){
+  const sr=ab.sampleRate,n=Math.min(ab.length,Math.floor(sr*8)),out=a.createBuffer(1,n,sr),d=out.getChannelData(0);
+  const c0=ab.getChannelData(0),c1=ab.numberOfChannels>1?ab.getChannelData(1):null;
+  for(let i=0;i<n;i++)d[i]=c1?(c0[i]+c1[i])/2:c0[i];
+  const dur=n/sr,ls=Math.min(1,dur*.32),le=dur-Math.min(.25,dur*.08),X=Math.floor(Math.min(.3,(le-ls)*.4)*sr);
+  const L0=Math.floor(ls*sr),L1=Math.floor(le*sr);
+  if(L1-L0>X*2&&L0>X)for(let j=0;j<X;j++){const w=j/X,i=L1-X+j;d[i]=d[i]*Math.sqrt(1-w)+d[L0-X+j]*Math.sqrt(w);}
+  out.ls=L0/sr;out.le=L1/sr;
+  return out;
+}
+async function xLoad(name){
+  const set=XP.set,key=set+'/'+name,a=audio();
+  if(!a)return null;
+  if(XB[key]&&XB[key].state!=='failed')return XB[key].done;
+  const idx=GM_NAMES.indexOf(name),held=gmHeld(idx),r=XRANGE[name]||[21,108],step=XRANGE[name]?2:3,mid=(r[0]+r[1])/2;
+  const bank=XB[key]={state:'loading',buf:{},keys:[],held,name};
+  const want=[];for(let m=r[0];m<=r[1];m+=step)want.push(m);
+  want.sort((x,y)=>Math.abs(x-mid)-Math.abs(y-mid));
+  const label=gmLabel(name)+' ('+set.replace('_GM','')+')';
+  bank.done=(async()=>{
+    let txt=null;
+    for(const h of GM_HOSTS){try{txt=await (await cachedFetch(h+set+'/'+name+'-mp3.js')).text();break;}catch(e){}}
+    if(txt){
+      const found={},re=/"([A-G]b?-?\d)":\s*"data:audio\/[a-z0-9]+;base64,([^"]+)"/g,FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+      let mt;while((mt=re.exec(txt)))found[mt[1]]=mt[2];
+      let got=0;
+      for(const m of want){
+        const b64=found[FL[m%12]+(Math.floor(m/12)-1)];if(!b64)continue;
+        try{
+          const bin=atob(b64),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
+          const ab=await decodeAudio(a,u.buffer);
+          bank.buf[m]=held?xLoopBuf(a,ab):trimMono(a,ab);bank.keys=Object.keys(bank.buf).map(Number).sort((x,y)=>x-y);
+          if(++got%4===0&&xCurKey()===key)xStatus('Loading '+label+'… '+got+' of '+want.length);
+        }catch(e){}
+      }
+    }
+    bank.state=bank.keys.length?'ready':'failed';
+    if(xCurKey()===key)xStatus(bank.state==='ready'?label+' loaded.'
+      :'Could not download '+label+'. It needs the hosted site and an internet connection. Playing a built-in violin tone for now.',bank.state!=='ready');
+    return bank;
+  })();
+  return bank.done;
+}
+const xCurKey=()=>XP.set+'/'+(XP.art==='pizz'&&gmBowed(GM_NAMES.indexOf(XP.gm))?'pizzicato_strings':XP.gm);
+const xCurName=()=>xCurKey().split('/')[1];
+function xBank(){const b=XB[xCurKey()];return b&&b.keys.length?b:null;}
+/* the explore mix: loudness and bow feed a filter that opens as you play harder, then the room */
+function xChain(a){
+  if(xfx&&xfx.ctx===a)return xfx;
+  master(a);
+  const inp=a.createGain(),bow=a.createGain(),expr=a.createGain(),lp=a.createBiquadFilter(),comp=a.createDynamicsCompressor(),conv=a.createConvolver(),wet=a.createGain(),dry=a.createGain();
+  lp.type='lowpass';lp.Q.value=.5;
+  comp.threshold.value=-14;comp.ratio.value=3.5;comp.attack.value=.006;comp.release.value=.25;
+  const n=Math.floor(a.sampleRate*2.4),ir=a.createBuffer(2,n,a.sampleRate);   /* a bigger room than the piano's: strings like a hall */
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.6);}
+  conv.buffer=ir;
+  inp.connect(bow);bow.connect(expr);expr.connect(lp);lp.connect(dry);lp.connect(conv);conv.connect(wet);dry.connect(comp);wet.connect(comp);comp.connect(a.destination);
+  xfx={ctx:a,inp,bow,expr,lp,wet,dry};
+  xMix(true);
+  return xfx;
+}
+function xMix(now){
+  if(!xfx)return;
+  const a=xfx.ctx,t=a.currentTime,e=XP.expr/100,k=now?.001:.04;
+  xfx.expr.gain.setTargetAtTime(Math.pow(e,1.6)*1.1,t,k);
+  xfx.lp.frequency.setTargetAtTime(1200+e*e*12000,t,k);
+  xfx.wet.gain.setTargetAtTime(XP.room/100*.7,t,k);
+  xfx.dry.gain.setTargetAtTime(1-XP.room/100*.3,t,k);
+  xfx.bow.gain.setTargetAtTime(XP.bowing==='strip'?Math.min(1,xBowLevel*1.3):1,t,k);
+}
+const xGainFor=name=>/MusyngKite/.test(XP.set)?3.2:/FatBoy/.test(XP.set)?2:1.4;
+function xNearest(bank,p){let k=bank.keys[0];for(const c of bank.keys)if(Math.abs(c-p)<Math.abs(k-p))k=c;return k;}
+/* one note: a looping recording (or a built-in bowed tone while it downloads) with its own vibrato */
+function xStart(pitch,vel){
+  const a=audio();if(!a)return null;
+  const fx=xChain(a),t=a.currentTime,bank=xBank(),pizz=XP.art==='pizz'&&gmBowed(GM_NAMES.indexOf(XP.gm));
+  if(!bank&&!XB[xCurKey()])xLoad(xCurName());
+  const v={base:pitch,pitch:pitch+XM.bend,vel:vel||.7,bank,t0:t,held:bank?bank.held&&!pizz:!pizz};
+  v.out=a.createGain();v.env=a.createGain();v.env.connect(v.out);v.out.connect(fx.inp);
+  /* vibrato fades in after the note speaks, the way a player's does */
+  v.lfo=a.createOscillator();v.lfo.frequency.value=XP.vibRate;v.lfoG=a.createGain();v.lfoG.gain.setValueAtTime(0,t);
+  v.lfoG.gain.setTargetAtTime(xVibCents(),t+.18,.18);v.lfo.connect(v.lfoG);v.lfo.start(t);
+  if(XP.art==='trem'&&!pizz){
+    const tl=a.createOscillator(),tg=a.createGain();tl.frequency.value=11.5;tg.gain.value=.45;tl.connect(tg);tg.connect(v.out.gain);v.out.gain.value=.55;tl.start(t);v.trem=tl;
+  }
+  if(bank){
+    v.gain=xGainFor()*(.35+.65*v.vel);
+    xSrc(a,v,pitch+XM.bend,0,t);
+  }else{
+    v.gain=.22*(.35+.65*v.vel);
+    const o=a.createOscillator(),o2=a.createOscillator(),hp=a.createBiquadFilter(),b1=a.createBiquadFilter(),b2=a.createBiquadFilter(),lp=a.createBiquadFilter(),m=a.createGain();
+    o.type=o2.type='sawtooth';o2.detune.value=6;m.gain.value=.5;
+    hp.type='highpass';hp.frequency.value=190;
+    b1.type='peaking';b1.frequency.value=290;b1.Q.value=1.2;b1.gain.value=7;   /* the body's air resonance */
+    b2.type='peaking';b2.frequency.value=2900;b2.Q.value=1.1;b2.gain.value=6;  /* the bridge hill that makes it sound like a violin */
+    lp.type='lowpass';lp.frequency.value=6500;
+    o.connect(m);o2.connect(m);m.connect(hp);hp.connect(b1);b1.connect(b2);b2.connect(lp);lp.connect(v.env);
+    const f=440*Math.pow(2,(pitch+XM.bend-69)/12);o.frequency.value=o2.frequency.value=f;
+    v.lfoG.connect(o.detune);v.lfoG.connect(o2.detune);o.start(t);o2.start(t);v.osc=[o,o2];
+  }
+  const peak=v.gain;
+  v.env.gain.setValueAtTime(0,t);
+  if(!v.held){v.env.gain.linearRampToValueAtTime(peak,t+.004);if(!bank)v.env.gain.setTargetAtTime(0,t+.03,.35);}
+  else v.env.gain.setTargetAtTime(peak,t,v.vel>.85?.012:.035);   /* harder strokes bite faster */
+  XV.add(v);
+  if(!v.held){const life=bank?Math.min(6,bank.buf[v.k].duration):1.5;setTimeout(()=>xStop(v),life*1000);}   /* struck and plucked notes end on their own */
+  return v;
+}
+function xSrc(a,v,p,offset,t){
+  const bank=v.bank,k=xNearest(bank,p),buf=bank.buf[k],s=a.createBufferSource();
+  s.buffer=buf;if(v.held&&buf.ls!=null){s.loop=true;s.loopStart=buf.ls;s.loopEnd=buf.le;}
+  s.playbackRate.value=Math.pow(2,(p-k)/12);
+  const g=a.createGain();g.gain.value=1;s.connect(g);g.connect(v.env);
+  v.lfoG.connect(s.detune);
+  s.start(t,offset||0);
+  v.src=s;v.srcG=g;v.k=k;
+}
+function xVibCents(){return XP.vib*(1+XM.mod*2.2);}
+/* move a note to a new pitch, sliding if Glide is up; far moves hand over to a closer recording so it does not chipmunk */
+function xTo(v,pitch,quick){
+  const a=xfx&&xfx.ctx;if(!a||!v)return;
+  v.base=pitch;const p=pitch+XM.bend,t=a.currentTime,tc=quick?.008:Math.max(.006,XP.glide/1000/3);
+  v.pitch=p;
+  if(v.osc){const f=440*Math.pow(2,(p-69)/12);v.osc.forEach(o=>o.frequency.setTargetAtTime(f,t,tc));return;}
+  if(!v.src)return;
+  if(Math.abs(p-v.k)>2.6&&v.held&&xNearest(v.bank,p)!==v.k){
+    const old=v.src,og=v.srcG,buf=v.bank.buf[xNearest(v.bank,p)];
+    xSrc(a,v,p,buf.ls||0,t);
+    v.srcG.gain.setValueAtTime(0,t);v.srcG.gain.linearRampToValueAtTime(1,t+.06);
+    og.gain.setValueAtTime(og.gain.value,t);og.gain.linearRampToValueAtTime(0,t+.06);old.stop(t+.08);
+    return;
+  }
+  v.src.playbackRate.setTargetAtTime(Math.pow(2,(p-v.k)/12),t,tc);
+}
+function xStop(v,fast){
+  if(!v||!XV.has(v))return;XV.delete(v);
+  const a=xfx.ctx,t=a.currentTime,rel=fast?.02:v.held?.09:.3,end=t+rel*7;
+  v.env.gain.cancelScheduledValues(t);v.env.gain.setValueAtTime(v.env.gain.value,t);v.env.gain.setTargetAtTime(0,t,rel);
+  try{if(v.src)v.src.stop(end);if(v.osc)v.osc.forEach(o=>o.stop(end));v.lfo.stop(end);if(v.trem)v.trem.stop(end);}catch(e){}
+  setTimeout(()=>{try{v.out.disconnect();}catch(e){}},(rel*7+.2)*1000);
+}
+function xStopAll(){[...XV].forEach(v=>xStop(v,true));XS.forEach(s=>{s.stack=[];s.v=null;s.drone=null;});XM.keys.clear();XM.stack=[];XM.mono=null;XM.susHeld.clear();xBowLevel=0;xDraw();}
+
+/* ---------- the fingerboard: four strings, each plays one note at a time like a real one ---------- */
+const XS=[0,1,2,3].map(i=>({i,stack:[],v:null,drone:null}));
+const xTuning=()=>(XTUNE[XP.gm]||XTUNE.violin).map(m=>m+12*XP.oct);
+function xSnapP(raw){
+  const n=Math.round(raw);
+  return XP.snap==='notes'?n:XP.snap==='soft'?n+(raw-n)*.45:raw;
+}
+function xRaw(fb,y,open){const r=fb.getBoundingClientRect();return open+clamp((y-r.top)/r.height,0,1)*(XREACH+1)-.5;}
+function xBuildBoard(){
+  const tun=xTuning(),b=$('xBoard');
+  b.innerHTML=tun.map((o,i)=>{
+    let cells='';for(let s=0;s<=XREACH;s++){const m=o+s,acc=[1,3,6,8,10].includes(m%12);cells+='<div class="xcell'+(acc?' acc':'')+'" data-s="'+s+'" style="top:'+(s/(XREACH+1)*100)+'%;height:'+(100/(XREACH+1))+'%">'+(s?esc(noteName(m)):'')+'</div>';}
+    return '<div class="xstr" data-i="'+i+'"><button class="xopen" type="button" data-open="'+i+'" aria-pressed="'+(!!XS[i].drone)+'" title="Tap to hold this open string">'+esc(noteName(o))+'</button><div class="xfb">'+cells+'<div class="xdot" hidden></div></div></div>';
+  }).join('');
+}
+function noteName(m){return SHARP[mod(Math.round(m),12)]+(Math.floor(Math.round(m)/12)-1);}
+const xTouch=new Map();   /* pointerId -> {s, raw} */
+function xSound(s){   /* what this string should be playing now: the top finger, else its drone */
+  const top=s.stack[s.stack.length-1],o=xTuning()[s.i];
+  const p=top?xSnapP(top.raw):s.drone?o:null;
+  if(p==null){if(s.v){xStop(s.v);s.v=null;}return;}
+  if(s.v&&XV.has(s.v)&&s.v.held){xTo(s.v,p);return;}
+  if(s.v)xStop(s.v);
+  s.v=xStart(p,top?top.vel:.6);
+}
+function xBoardDown(e){
+  const op=e.target.closest('[data-open]');
+  if(op){const s=XS[+op.dataset.open];s.drone=s.drone?null:true;op.setAttribute('aria-pressed',!!s.drone);if(!s.drone&&!s.stack.length&&s.v){xStop(s.v);s.v=null;}else xSound(s);xDraw();return;}
+  const col=e.target.closest('.xstr');if(!col)return;
+  e.preventDefault();audio();
+  const s=XS[+col.dataset.i],fb=col.querySelector('.xfb'),raw=xRaw(fb,e.clientY,xTuning()[s.i]);
+  try{$('xBoard').setPointerCapture(e.pointerId);}catch(err){}
+  const f={id:e.pointerId,s,fb,raw,vel:.75};
+  xTouch.set(e.pointerId,f);
+  s.stack.push(f);
+  if(!(XP.legato&&s.v&&XV.has(s.v)&&s.v.held)&&s.v){xStop(s.v);s.v=null;}
+  xSound(s);xDraw();
+}
+function xBoardMove(e){
+  const f=xTouch.get(e.pointerId);if(!f)return;
+  f.raw=xRaw(f.fb,e.clientY,xTuning()[f.s.i]);
+  if(f.s.stack[f.s.stack.length-1]===f&&f.s.v)xTo(f.s.v,xSnapP(f.raw),XP.snap==='off');
+  xDraw();
+}
+function xBoardUp(e){
+  const f=xTouch.get(e.pointerId);if(!f)return;
+  xTouch.delete(e.pointerId);
+  const s=f.s,top=s.stack[s.stack.length-1]===f;
+  s.stack=s.stack.filter(x=>x!==f);
+  if(!top){xDraw();return;}
+  if(s.v&&!s.v.held)s.v=null;   /* a pluck rings on after the finger lifts */
+  else if(s.stack.length&&XP.legato&&s.v&&XV.has(s.v))xTo(s.v,xSnapP(s.stack[s.stack.length-1].raw));   /* lift a finger and the one behind it sounds, as on a violin */
+  else{if(s.v){xStop(s.v);s.v=null;}xSound(s);}
+  xDraw();
+}
+function xDraw(){
+  if(!XP.open)return;
+  const tun=xTuning();let read=null;
+  document.querySelectorAll('#xBoard .xstr').forEach(col=>{
+    const s=XS[+col.dataset.i],top=s.stack[s.stack.length-1],dot=col.querySelector('.xdot');
+    col.querySelectorAll('.xcell.on').forEach(c=>c.classList.remove('on'));
+    if(top){
+      const p=xSnapP(top.raw),y=(p-tun[s.i]+.5)/(XREACH+1)*100;
+      dot.hidden=false;dot.style.top=clamp(y,0,100)+'%';
+      const c=col.querySelector('.xcell[data-s="'+clamp(Math.round(p-tun[s.i]),0,XREACH)+'"]');if(c)c.classList.add('on');
+      read=p;
+    }else dot.hidden=true;
+  });
+  if(read==null&&XM.mono)read=XM.mono.pitch;
+  if(read==null){const k=[...XM.keys.values()].pop();if(k)read=k.pitch;}
+  if(read!=null){const n=Math.round(read),c=Math.round((read-n)*100);$('xRead').innerHTML=esc(noteName(n))+'<small>'+(c>0?'+':c<0?'−':'±')+Math.abs(c)+'¢</small>';}
+}
+
+/* ---------- keys and MIDI: polyphonic, or one line that slides when Legato is on ---------- */
+function xNoteOn(m,vel){
+  if(XP.legato&&gmHeld(GM_NAMES.indexOf(XP.gm))&&XP.art!=='pizz'){
+    XM.stack=XM.stack.filter(x=>x!==m);XM.stack.push(m);
+    if(XM.mono&&XV.has(XM.mono)){xTo(XM.mono,m);}else XM.mono=xStart(m,vel);
+  }else{
+    const old=XM.keys.get(m);if(old)xStop(old,true);
+    const v=xStart(m,vel);if(v)XM.keys.set(m,v);
+  }
+  xKbLight(m,true);xDraw();
+}
+function xNoteOff(m){
+  xKbLight(m,false);
+  if(XM.sus){XM.susHeld.add(m);return;}
+  xRelease(m);xDraw();
+}
+function xRelease(m){
+  if(XM.mono&&XM.stack.includes(m)){
+    const top=XM.stack[XM.stack.length-1]===m;XM.stack=XM.stack.filter(x=>x!==m);
+    if(!XM.stack.length){xStop(XM.mono);XM.mono=null;}
+    else if(top)xTo(XM.mono,XM.stack[XM.stack.length-1]);
+    return;
+  }
+  const v=XM.keys.get(m);if(v){xStop(v);XM.keys.delete(m);}
+}
+function xBendAll(){XV.forEach(v=>xTo(v,v.base,true));}
+function xMidi(d){
+  const cmd=d[0]&0xf0;
+  if(cmd===0xe0){XM.bend=((d[2]<<7|d[1])-8192)/8192*2;xBendAll();return true;}
+  if(cmd!==0xb0)return false;
+  if(d[1]===1){XM.mod=d[2]/127;XV.forEach(v=>v.lfoG.gain.setTargetAtTime(xVibCents(),xfx.ctx.currentTime,.05));}
+  else if(d[1]===11||d[1]===7){XP.expr=Math.max(5,Math.round(d[2]/127*100));$('xExpr').value=XP.expr;xMix();}
+  else if(d[1]===64){XM.sus=d[2]>=64;if(!XM.sus){XM.susHeld.forEach(xRelease);XM.susHeld.clear();xDraw();}}
+  return true;
+}
+function xBuildKb(){buildKbIn($('xKb'),XP.kbBase+12*XP.oct,XP.kbBase+12*XP.oct+24);}
+function xKbLight(m,on){const k=$('xKb').querySelector('[data-m="'+m+'"]');if(k)k.classList.toggle('on',on);}
+const xKbPtr=new Map();
+function xKbDown(e){
+  const t=e.target.closest('[data-m]');if(!t)return;
+  e.preventDefault();audio();
+  const r=t.getBoundingClientRect(),vel=clamp(.3+.7*(e.clientY-r.top)/r.height,.2,1);   /* nearer the player is louder */
+  try{$('xKb').setPointerCapture(e.pointerId);}catch(err){}
+  xKbPtr.set(e.pointerId,+t.dataset.m);xNoteOn(+t.dataset.m,vel);
+}
+function xKbUp(e){if(xKbPtr.has(e.pointerId)){xNoteOff(xKbPtr.get(e.pointerId));xKbPtr.delete(e.pointerId);}}
+
+/* ---------- bow strip: sound only while bowing, louder the faster the bow moves ---------- */
+let xBowLevel=0,xBowRaf=null;const xBowPtr=new Map();
+function xBowMove(e){
+  const p=xBowPtr.get(e.pointerId);if(!p)return;
+  const now=performance.now(),dt=Math.max(1,now-p.t),sp=Math.abs(e.clientX-p.x)/dt;   /* px per ms */
+  p.x=e.clientX;p.t=now;
+  xBowLevel=Math.max(xBowLevel*.6,clamp(sp/1.1,0,1));
+}
+function xBowTick(){
+  xBowRaf=null;
+  if(XP.bowing!=='strip'||!XP.open)return;
+  const moving=xBowPtr.size>0;
+  xBowLevel*=moving?.93:.8;
+  if(xfx)xfx.bow.gain.setTargetAtTime(Math.min(1,xBowLevel*1.3),xfx.ctx.currentTime,.03);
+  $('xBowMeter').style.width=Math.round(Math.min(1,xBowLevel*1.3)*100)+'%';
+  if(xBowLevel>.002||moving)xBowRaf=requestAnimationFrame(xBowTick);
+}
+
+/* ---------- open, close, controls ---------- */
+function xRender(){
+  const idx=GM_NAMES.indexOf(XP.gm),bowed=gmBowed(idx),board=XP.surface==='board';
+  $('xSound').value=XP.gm;$('xSet').value=XP.set;
+  $('xSurfBoard').setAttribute('aria-pressed',board);$('xSurfKeys').setAttribute('aria-pressed',!board);
+  $('xBoard').hidden=!board;$('xKb').hidden=board;
+  $('xBow').hidden=XP.bowing!=='strip';
+  [['xSnap','snap'],['xBowing','bowing'],['xArt','art']].forEach(([id,k])=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===XP[k])));
+  $('xArtWrap').hidden=!bowed;
+  $('xLegato').setAttribute('aria-pressed',XP.legato);
+  $('xOct').textContent=(XP.oct>0?'+':'')+XP.oct;
+  $('xExpr').value=XP.expr;$('xVib').value=XP.vib;$('xVibRate').value=XP.vibRate;$('xGlide').value=XP.glide;$('xRoom').value=XP.room;
+  $('xVibOut').textContent=XP.vib?'±'+XP.vib+'¢':'off';$('xVibRateOut').textContent=(+XP.vibRate).toFixed(1)+' Hz';
+  $('xGlideOut').textContent=XP.glide+' ms';$('xRoomOut').textContent=XP.room+'%';
+  $('xHelp').textContent=(board?'Fingerboard: each column is a string, low on the left, with the nut at the top. Higher up the column is lower in pitch, just as on a violin held in front of you. Tap a string\'s name to let it ring open as a drone. '
+    :'Keys: touch nearer the bottom of a key to play louder. ')+
+    (XP.snap==='off'?'Free pitch: you set the tuning, so slide and rock for vibrato. ':XP.snap==='soft'?'Guided pitch pulls toward the nearest note but still follows your finger, so rocking still gives vibrato. ':'Exact notes always lands in tune. ')+
+    (XP.bowing==='strip'?'Bow strip: a note only sounds while a thumb moves on the strip. ':'')+
+    (XP.legato?'Legato: a second finger on the same string slides to its note instead of starting a new one.':'');
+  xDraw();
+}
+function xPick(){
+  xStopAll();xSave();
+  const name=xCurName(),b=XB[xCurKey()];
+  if(!b||b.state==='failed')xLoad(name);
+  else if(b.state==='ready')xStatus(gmLabel(name)+' ('+XP.set.replace('_GM','')+') loaded.');
+  xBuildBoard();xBuildKb();xRender();
+}
+function exploreOpen(on){
+  stopAll();if(on){teachStop();drillQuiet();flashQuiet();}
+  if(on&&TM.open)teachOpen(false);
+  if(on&&DR.open){DR.open=false;DR.held.clear();DR.latch.clear();$('drillView').hidden=true;}
+  if(on&&FL.open){FL.open=false;$('flashView').hidden=true;}
+  if(!on)xStopAll();
+  XP.open=on;
+  $('exploreView').hidden=!on;$('playView').hidden=true;$('teachView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
+  try{history.replaceState(null,'',on?'#explore':location.pathname+location.search);}catch(e){}
+  if(on){audio();xPick();}
+  else if(lastScore)renderScore(lastScore[0],lastScore[1]);
+}
+function exploreInit(){
+  const opts=GM_FAMILIES.map((f,fi)=>'<optgroup label="'+esc(f)+'">'+GM_NAMES.slice(fi*8,fi*8+8).map(n=>'<option value="'+n+'">'+esc(gmLabel(n))+'</option>').join('')+'</optgroup>').join('');
+  $('xSound').innerHTML=opts;
+  $('xSet').innerHTML=Object.keys(GM_SETS).map(k=>'<option value="'+k+'">'+esc(GM_SETS[k])+'</option>').join('');
+  $('exploreBtn').onclick=()=>exploreOpen(true);
+  $('xClose').onclick=()=>exploreOpen(false);
+  $('xMidi').onclick=connectMidi;
+  $('xSound').onchange=e=>{XP.gm=e.target.value;if(XTUNE[XP.gm])XP.oct=0;xPick();};
+  $('xSet').onchange=e=>{XP.set=e.target.value;xPick();};
+  $('xSurfBoard').onclick=()=>{xStopAll();XP.surface='board';xSave();xRender();};
+  $('xSurfKeys').onclick=()=>{xStopAll();XP.surface='keys';xSave();xRender();};
+  $('xOctDown').onclick=()=>{if(XP.oct>-3){xStopAll();XP.oct--;xSave();xBuildBoard();xBuildKb();xRender();}};
+  $('xOctUp').onclick=()=>{if(XP.oct<3){xStopAll();XP.oct++;xSave();xBuildBoard();xBuildKb();xRender();}};
+  [['xSnap','snap'],['xBowing','bowing'],['xArt','art']].forEach(([id,k])=>{$(id).onclick=e=>{
+    const b=e.target.closest('[data-v]');if(!b)return;
+    XP[k]=b.dataset.v;xSave();
+    if(k==='art')xPick();
+    else{if(k==='bowing'){xBowLevel=0;xMix(true);if(XP.bowing==='strip'&&xfx)xfx.bow.gain.setTargetAtTime(0,xfx.ctx.currentTime,.02);}xRender();}
+  };});
+  $('xLegato').onclick=()=>{XP.legato=!XP.legato;xSave();xRender();};
+  const slide=(id,k,f)=>{$(id).oninput=e=>{XP[k]=+e.target.value;if(f)f();xSave();xRender();};};
+  slide('xExpr','expr',()=>xMix());
+  slide('xVib','vib',()=>{if(xfx)XV.forEach(v=>v.lfoG.gain.setTargetAtTime(xVibCents(),xfx.ctx.currentTime,.05));});
+  slide('xVibRate','vibRate',()=>{if(xfx)XV.forEach(v=>v.lfo.frequency.setTargetAtTime(XP.vibRate,xfx.ctx.currentTime,.05));});
+  slide('xGlide','glide');
+  slide('xRoom','room',()=>xMix());
+  const B=$('xBoard');
+  B.addEventListener('pointerdown',xBoardDown);B.addEventListener('pointermove',xBoardMove);
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>B.addEventListener(ev,xBoardUp));
+  B.addEventListener('contextmenu',e=>e.preventDefault());
+  const K=$('xKb');
+  K.addEventListener('pointerdown',xKbDown);['pointerup','pointercancel','lostpointercapture'].forEach(ev=>K.addEventListener(ev,xKbUp));
+  const W=$('xBow');
+  W.addEventListener('pointerdown',e=>{e.preventDefault();audio();xChain(audio());try{W.setPointerCapture(e.pointerId);}catch(err){}xBowPtr.set(e.pointerId,{x:e.clientX,t:performance.now()});if(!xBowRaf)xBowRaf=requestAnimationFrame(xBowTick);});
+  W.addEventListener('pointermove',e=>{xBowMove(e);if(!xBowRaf)xBowRaf=requestAnimationFrame(xBowTick);});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>W.addEventListener(ev,e=>xBowPtr.delete(e.pointerId)));
+  if(location.hash==='#explore')exploreOpen(true);
+}
+
 /* wiring */
 function init(){
   const ks=$('keySel');
@@ -4832,7 +5312,7 @@ function init(){
     if(p&&CR){const [,i,j]=p.dataset.play.split(':');audio();playVoicing(CR.segs[+i].voicings[+j]);}
   };
   $('claudeBtn').onclick=askClaude;
-  teachInit();drillInit();flashInit();
+  teachInit();drillInit();flashInit();exploreInit();
   document.addEventListener('keydown',e=>{
     if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
     const tag=(e.target.tagName||'').toLowerCase();
