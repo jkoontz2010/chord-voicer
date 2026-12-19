@@ -324,6 +324,8 @@ h2.tview{font-size:1.5rem}
 .xslide input[type=range]{flex:1;min-width:120px;height:32px;accent-color:var(--accent)}
 .xslide output{min-width:4.5em;text-align:right;font:500 .8rem var(--mono);color:var(--muted)}
 .xgrid{display:grid;gap:14px}
+/* a held finger on a playing surface must never start a text selection or the iOS callout */
+.kb,.kb *,#dKb,#dKb *,.xplay,.xplay *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .xctl{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .xctl .seg{flex-wrap:wrap}
 </style>
@@ -4651,6 +4653,7 @@ function drillInit(){
   $('dKeys').onclick=e=>{const b=e.target.closest('[data-k]');if(b)drillSet(b.dataset.k);};
   $('dReset').onclick=()=>{dList().forEach(k=>{delete DR.done[dId(k)];});drillSave();drillRender();};
   const kb=$('dKb'),dp=new Map();
+  noHoldSelect(kb,'[data-m]');
   kb.addEventListener('pointerdown',e=>{
     const m=e.target&&e.target.dataset&&e.target.dataset.m;if(m==null)return;
     e.preventDefault();audio();
@@ -5200,6 +5203,7 @@ function exploreInit(){
   slide('xGlide','glide');
   slide('xRoom','room',()=>xMix());
   const B=$('xBoard');
+  ['xBoard','xKb','xBow'].forEach(id=>noHoldSelect($(id)));
   B.addEventListener('pointerdown',xBoardDown);B.addEventListener('pointermove',xBoardMove);
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>B.addEventListener(ev,xBoardUp));
   B.addEventListener('contextmenu',e=>e.preventDefault());
@@ -5212,13 +5216,16 @@ function exploreInit(){
   if(location.hash==='#explore')exploreOpen(true);
 }
 
+/* iOS still starts a selection or magnifier on a long press unless the touch itself is cancelled; pointer events still arrive */
+function noHoldSelect(el,sel){el.addEventListener('touchstart',e=>{if(!sel||e.target.closest(sel))e.preventDefault();},{passive:false});}
+
 /* wiring */
 function init(){
   const ks=$('keySel');
   ks.innerHTML='<option value="auto">Detect automatically</option>'+['major','minor'].map(m=>'<optgroup label="'+(m==='major'?'Major':'Minor')+'">'+Array.from({length:12},(_,t)=>'<option value="'+t+':'+m+'">'+makeKey(t,m).label+'</option>').join('')+'</optgroup>').join('');
   buildKb();renderControls();
   $('midiBtn').onclick=connectMidi;
-  ['kb','tKb'].forEach(id=>{const kb=$(id);kb.addEventListener('pointerdown',kbDown);['pointerup','pointercancel','pointerleave'].forEach(ev=>kb.addEventListener(ev,kbUp));});
+  ['kb','tKb'].forEach(id=>{const kb=$(id);noHoldSelect(kb);kb.addEventListener('pointerdown',kbDown);['pointerup','pointercancel','pointerleave'].forEach(ev=>kb.addEventListener(ev,kbUp));});
   window.addEventListener('pointerup',kbUp);
   $('octDown').onclick=()=>{if(S.base>24){S.base-=12;buildKb();}};
   $('octUp').onclick=()=>{if(S.base<84){S.base+=12;buildKb();}};
