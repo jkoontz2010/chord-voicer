@@ -2464,15 +2464,16 @@ function sheetOrder(score,follow){
   return order;
 }
 /* notes in beats from the start, in playing order. Tied notes are already folded into the note that starts them. */
-function sheetTimeline(score,follow){
-  const order=sheetOrder(score,follow),notes=[],marks=[];let T=0;
+function sheetTimeline(score,follow,only){
+  /* `only` is a list of measures to lay out as they stand, for practising one section in strict time */
+  const order=only||sheetOrder(score,follow),notes=[],marks=[];let T=0;
   order.forEach(mi=>{
-    const m=score.measures[mi],holds=m.holds.slice().sort((a,b)=>a.t-b.t);
+    const m=score.measures[mi],holds=only?[]:m.holds.slice().sort((a,b)=>a.t-b.t);
     const shift=t=>holds.reduce((s,h)=>s+(h.t<t-1e-6?h.extra:0),0);
     m.notes.forEach(n=>{
       if(n.tied)return;
       const grow=holds.reduce((s,h)=>s+(h.t>=n.t-1e-6&&h.t<n.t+Math.min(n.dur,m.len-n.t)-1e-6?h.extra:0),0);
-      notes.push({t:T+n.t+shift(n.t),dur:n.dur+grow,midi:n.midi,staff:n.staff,m:mi,x:n.x,y:n.y,page:m.page});
+      notes.push({t:T+n.t+shift(n.t),dur:n.dur+grow,midi:n.midi,staff:n.staff,m:mi,x:n.x,y:n.y,page:m.page,d:n.d});
     });
     const len=m.len+holds.reduce((s,h)=>s+h.extra,0);
     marks.push({t:T,len,m:mi,cols:m.cols.map(c=>({t:T+c.t+shift(c.t),x:c.x}))});
@@ -2481,4 +2482,50 @@ function sheetTimeline(score,follow){
   notes.sort((a,b)=>a.t-b.t||a.midi-b.midi);
   return {notes,marks,total:T,order};
 }
-module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ALT,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,roman,rootlessVoicing,segment,seventh,sheetExtract,sheetOrder,sheetPage,sheetRead,sheetSym,sheetTimeline,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
+/* ---------- sheet music lessons: a section at a time, listen, read, then play ---------- */
+/* a note's name as written: the letter comes from its place on the staff, the sharp or flat from the pitch it sounds */
+function sheetNoteName(n){
+  const l=((n.d%7)+7)%7,alt=n.midi-(12*(Math.floor(n.d/7)+1)+SHEET_STEP[l]);
+  return 'CDEFGAB'[l]+({'-2':'𝄫','-1':'♭','1':'♯','2':'𝄪'}[alt]||'');
+}
+/* the steps of a lesson: the piece in sections of a few bars, each hand alone and then together */
+function sheetLessonSteps(score,bars,apart){
+  const steps=[],n=score.measures.length,two=score.staves===2&&apart;
+  for(let from=0;from<n;from+=bars){
+    const count=Math.min(bars,n-from),has=s=>score.measures.slice(from,from+count).some(m=>m.notes.some(q=>q.staff===s&&!q.tied));
+    if(two&&has(0)&&has(1))['right','left','both'].forEach(hand=>steps.push({from,count,hand}));
+    else steps.push({from,count,hand:'both'});
+  }
+  return steps;
+}
+/* reading check: a few of the section's notes to name. The wrong answers are the slips a reader really makes:
+   forgetting the key signature or an accidental earlier in the bar, and being a line or a space out. */
+function sheetQuiz(notes,max,rand){
+  const seen=new Set(),pool=[];
+  notes.forEach(n=>{const k=n.staff+'_'+n.d+'_'+n.midi;if(!seen.has(k)){seen.add(k);pool.push(n);}});
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  /* notes that carry a sharp or flat come first: they are the ones worth checking */
+  pool.sort((a,b)=>(/[♭♯𝄫𝄪]/.test(sheetNoteName(b))?1:0)-(/[♭♯𝄫𝄪]/.test(sheetNoteName(a))?1:0));
+  return pool.slice(0,max).sort((a,b)=>a.t-b.t||b.midi-a.midi).map(n=>{
+    const name=sheetNoteName(n),l=((n.d%7)+7)%7,L='CDEFGAB',opts=[name];
+    const add=s=>{if(opts.length<4&&!opts.includes(s))opts.push(s);};
+    add(name.length>1?L[l]:L[l]+([3,0,4].includes(l)?'♯':'♭'));
+    [1,-1,2,-2,3].forEach(k=>add(L[(((l+k)%7)+7)%7]));
+    for(let i=opts.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]];}
+    return {note:n,answer:name,options:opts};
+  });
+}
+/* compare what was played with what is written, both in beats. A key counts when it is the right pitch within
+   `win` beats of its place; anything else played is an extra, and anything written but not matched was missed. */
+function sheetJudge(expected,played,win){
+  const used=new Set(),wrong=[];let early=0,hits=0;
+  played.slice().sort((a,b)=>a.t-b.t).forEach(p=>{
+    let b=-1,bd=win+1e-9;
+    expected.forEach((e,i)=>{if(used.has(i)||e.midi!==p.midi)return;const d=Math.abs(e.t-p.t);if(d<bd){bd=d;b=i;}});
+    if(b<0)wrong.push(p);else{used.add(b);hits++;early+=expected[b].t-p.t;}
+  });
+  const missed=expected.filter((e,i)=>!used.has(i)),errors=missed.length+wrong.length;
+  /* one slip is forgiven for every sixteen notes, so a long two-handed section does not demand perfection */
+  return {total:expected.length,hits,missed,wrong,clean:expected.length>0&&errors<=Math.floor(expected.length/16),offset:hits?-early/hits:0};
+}
+module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ALT,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,roman,rootlessVoicing,segment,seventh,sheetExtract,sheetJudge,sheetLessonSteps,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetSym,sheetTimeline,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};

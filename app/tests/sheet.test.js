@@ -77,3 +77,60 @@ test('a fermata holds its notes and pushes the rest of the measure back', () => 
   assert.strictEqual(tl.total, 4);
   assert.deepStrictEqual(tl.notes.map(n => [n.midi, n.t, n.dur]), [[48, 0, 4], [60, 0, 1], [62, 1, 2], [64, 3, 1]]);
 });
+
+/* ---- lessons ---- */
+const rng = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+
+test('a lesson goes through the piece in sections, each hand alone and then together', () => {
+  const score = E.sheetRead(load('sheet-repeats.json'));
+  const steps = E.sheetLessonSteps(score, 4, true);
+  /* nine measures in fours; the pickup's section has both hands, so it gets all three steps */
+  assert.deepStrictEqual(steps.map(s => s.from + ':' + s.count + ':' + s.hand),
+    ['0:4:right', '0:4:left', '0:4:both', '4:4:right', '4:4:left', '4:4:both', '8:1:right', '8:1:left', '8:1:both']);
+  assert.deepStrictEqual(E.sheetLessonSteps(score, 4, false).map(s => s.hand), ['both', 'both', 'both']);
+  /* a section is laid out as printed, in strict time, whatever repeats surround it */
+  const tl = E.sheetTimeline(score, false, [1, 2, 3]);
+  assert.strictEqual(tl.total, 9);
+  assert.deepStrictEqual(tl.marks.map(k => k.m), [1, 2, 3]);
+});
+
+test('notes are named as written, key signature included, and the quiz offers the tempting wrong answers', () => {
+  const score = E.sheetRead(load('sheet-repeats.json'));
+  const notes = E.sheetTimeline(score, false, [1, 2, 3, 4]).notes;
+  const names = new Set(notes.map(E.sheetNoteName));
+  ['B♭', 'E♭', 'F♯', 'D', 'F', 'C', 'A'].forEach(n => assert.ok(names.has(n), n));
+  const quiz = E.sheetQuiz(notes.filter(n => n.staff === 0), 6, rng(7));
+  assert.ok(quiz.length >= 4 && quiz.length <= 6);
+  quiz.forEach(q => {
+    assert.strictEqual(q.answer, E.sheetNoteName(q.note));
+    assert.strictEqual(q.options.length, 4);
+    assert.strictEqual(new Set(q.options).size, 4);
+    assert.ok(q.options.includes(q.answer));
+    /* a flat or sharp note always has its plain letter among the choices */
+    if (q.answer.length > 1) assert.ok(q.options.includes(q.answer[0]));
+  });
+  assert.ok(quiz.some(q => q.answer === 'B♭') && quiz.some(q => q.answer === 'E♭'));
+});
+
+test('a played run is judged note by note', () => {
+  const want = [0, 1, 2, 3].flatMap(t => [{ t, midi: 60 + t }, { t, midi: 72 + t }]);
+  const exact = E.sheetJudge(want, want.map(n => ({ t: n.t + 0.1, midi: n.midi })), 0.25);
+  assert.ok(exact.clean);
+  assert.strictEqual(exact.hits, 8);
+  assert.ok(Math.abs(exact.offset - 0.1) < 1e-9);
+  /* one wrong key: the written note is missed and the key played is an extra */
+  const slip = E.sheetJudge(want, want.map(n => ({ t: n.t, midi: n.midi === 61 ? 62 : n.midi })), 0.25);
+  assert.strictEqual(slip.clean, false);
+  assert.deepStrictEqual(slip.missed.map(n => n.midi), [61]);
+  assert.deepStrictEqual(slip.wrong.map(n => n.midi), [62]);
+  /* right keys, far too late */
+  assert.strictEqual(E.sheetJudge(want, want.map(n => ({ t: n.t + 0.6, midi: n.midi })), 0.25).hits, 0);
+  /* a repeated note is matched to its own beat, not the nearest one already taken */
+  const rep = [{ t: 0, midi: 60 }, { t: 0.5, midi: 60 }, { t: 1, midi: 60 }];
+  assert.ok(E.sheetJudge(rep, rep.map(n => ({ t: n.t + 0.05, midi: 60 })), 0.25).clean);
+  /* long sections forgive one slip in sixteen notes */
+  const long = Array.from({ length: 32 }, (_, i) => ({ t: i / 2, midi: 60 + (i % 5) }));
+  assert.ok(E.sheetJudge(long, long.slice(2), 0.25).clean);
+  assert.strictEqual(E.sheetJudge(long, long.slice(3), 0.25).clean, false);
+  assert.strictEqual(E.sheetJudge([], [], 0.25).clean, false);
+});
