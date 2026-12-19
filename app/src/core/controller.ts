@@ -11,6 +11,7 @@ import { emit, channel } from './store';
 import { audio, getAc, tone, toneNow, master, fxNoise, loadBank, click, cfg, SAMPLED, INSTRUMENTS, BANK } from './audio';
 import { scoreHtml, tSheet, tStaff, tKbSvg, blackKeysSvg, tightRange, range, vName, Lay, Sys } from './svg';
 import * as Midi from './midi';
+import { SM, smNoteOn, smNoteOff } from './sheet';
 
 const { GENRES, STRATEGIES, HARMONY, analyze, metroTake, cleanMelody, noteName, makeKey, symbol, mod, clamp, pitchOf, decimate, hzToMidi, notesFromFrames,
   parseMidi, rateParts, songInput, partNotes, chordPart, TEACH, LESSONS, LESSON_251, teachSteps, TEACH_IDEAS, TEACH_IDEAS_IV, TEACH_IDEAS_ZAN, FIFTHS_ORDER,
@@ -98,6 +99,7 @@ function dropDemo() { S.demo = false; if (S.song) { S.song = null; songUi(); } i
 /* note capture */
 function lightKey(m: number, on: boolean) { const s = new Set(lit.get()); if (on) s.add(m); else s.delete(m); lit.set(s); }
 export function noteOn(midi: number, vel?: number, src?: string) {
+  if (SM.open) { smNoteOn(midi, vel); return; }   /* play along with the sheet; nothing is recorded */
   if (DR.open) { lightKey(midi, true); if (S.monitor) tone(midi, 0, 1.4, vel || .6); drillNote(midi, true); return; }   /* drills listen, they never record */
   if (TM.open && !TM.rec) { lightKey(midi, true); teachKey(midi, true); if (S.monitor) tone(midi, 0, 1.4, vel || .6); return; }   /* teaching mode only records while its Record button is on */
   if (S.demo) { S.notes = []; dropDemo(); S.pins = {}; }
@@ -113,6 +115,7 @@ export function noteOn(midi: number, vel?: number, src?: string) {
   schedule();
 }
 export function noteOff(midi: number) {
+  if (SM.open) { smNoteOff(midi); return; }
   if (DR.open) { lightKey(midi, false); drillNote(midi, false); return; }
   if (TM.open && !TM.rec) { lightKey(midi, false); teachKey(midi, false); return; }
   lightKey(midi, false);
