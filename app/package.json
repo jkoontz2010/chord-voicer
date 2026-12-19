@@ -37,7 +37,7 @@
     "ios:release": "expo run:ios --device --configuration Release",
     "sync-engine": "node scripts/sync-engine.js",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/engine.test.js"
+    "test": "node --test tests/engine.test.js tests/sheet.test.js"
   },
   "private": true
 }

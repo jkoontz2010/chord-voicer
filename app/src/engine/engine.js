@@ -2034,4 +2034,451 @@ const KEY_PATHS={
     }}
 };
 const KEY_PATH_ORDER=['sharps','flats','relative','parallel','renumber','homes'];
-module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,roman,rootlessVoicing,segment,seventh,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
+/* ---------- sheet music: read the notation out of a PDF made by notation software ----------
+   A PDF exported from Sibelius, Finale, MuseScore or Dorico is not a picture: every notehead, clef, flag and
+   accidental is a character of a music font placed at an exact spot, and stems, beams, barlines and staff lines
+   are drawn lines. So the page can be read exactly, with no image recognition. sheetExtract walks a pdf.js
+   operator list into glyphs and lines; sheetRead turns those into measures of notes; sheetTimeline lays the
+   measures out in playing order, following repeats, endings and D.C./D.S. al Coda. */
+function sheetExtract(fnArray,argsArray,OPS,fontOf,origin){
+  const mul=(a,b)=>[a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5]];
+  const pt=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+  let ctm=[1,0,0,1,origin?-origin[0]:0,origin?-origin[1]:0],lw=1,font='',fs=1,cs=0,ws=0,hs=1,lead=0,rise=0;const stack=[];
+  let tm=[1,0,0,1,0,0],tlm=tm;
+  const glyphs=[],lines=[],shapes=[],texts=[];
+  for(let i=0;i<fnArray.length;i++){
+    const f=fnArray[i],a=argsArray[i];
+    if(f===OPS.save)stack.push([ctm,lw,font,fs,cs,ws,hs,lead,rise]);
+    else if(f===OPS.restore){const s=stack.pop();if(s)[ctm,lw,font,fs,cs,ws,hs,lead,rise]=s;}
+    else if(f===OPS.transform)ctm=mul(ctm,a);
+    else if(f===OPS.setLineWidth)lw=a[0];
+    else if(f===OPS.beginText){tm=[1,0,0,1,0,0];tlm=tm;}
+    else if(f===OPS.setFont){font=fontOf(a[0])||'';fs=a[1];}
+    else if(f===OPS.setCharSpacing)cs=a[0];
+    else if(f===OPS.setWordSpacing)ws=a[0];
+    else if(f===OPS.setHScale)hs=a[0]/100;
+    else if(f===OPS.setLeading)lead=-a[0];
+    else if(f===OPS.setTextRise)rise=a[0];
+    else if(f===OPS.setTextMatrix){tm=Array.from(a[0]&&a[0].length?a[0]:a).slice(0,6);tlm=tm;}
+    else if(f===OPS.moveText){tlm=mul(tlm,[1,0,0,1,a[0],a[1]]);tm=tlm;}
+    else if(f===OPS.setLeadingMoveText){lead=a[1];tlm=mul(tlm,[1,0,0,1,a[0],a[1]]);tm=tlm;}
+    else if(f===OPS.nextLine){tlm=mul(tlm,[1,0,0,1,0,lead]);tm=tlm;}
+    else if(f===OPS.showText){
+      const m0=mul(ctm,tm),size=Math.abs(fs)*Math.hypot(m0[2],m0[3]);let x=0,s='',sx=null;
+      for(const g of a[0]){
+        if(typeof g==='number'){x-=g/1000*fs*hs;if(g<-200&&s)s+=' ';continue;}
+        if(!g)continue;
+        const p=pt(m0,x,rise),u=g.unicode||'';
+        if(u.trim()){glyphs.push({f:font,c:u,x:p[0],y:p[1],s:size});if(sx===null)sx=p;}
+        s+=u;
+        x+=(g.width/1000*fs+cs+(g.isSpace?ws:0))*hs;
+      }
+      if(s.trim()&&sx)texts.push({f:font,s:s.trim(),x:sx[0],y:sx[1],x2:pt(m0,x,rise)[0],size});
+      tm=mul(tm,[1,0,0,1,x,0]);
+    }
+    else if(f===OPS.constructPath){
+      const op=a[0],d=a[1]&&a[1][0];if(!d||op===OPS.endPath)continue;
+      const stroke=op===OPS.stroke||op===OPS.closeStroke,sc=Math.sqrt(Math.abs(ctm[0]*ctm[3]-ctm[1]*ctm[2]));
+      let sub=[],curved=false;const subs=[];
+      const flush=()=>{if(sub.length>1)subs.push({p:sub,curved});sub=[];curved=false;};
+      for(let k=0;k<d.length;){
+        const c=d[k++];
+        if(c===0){flush();sub.push(pt(ctm,d[k],d[k+1]));k+=2;}
+        else if(c===1){sub.push(pt(ctm,d[k],d[k+1]));k+=2;}
+        else if(c===2){curved=true;sub.push(pt(ctm,d[k+4],d[k+5]));k+=6;}
+        else if(c===3){curved=true;sub.push(pt(ctm,d[k+2],d[k+3]));k+=4;}
+        else if(c===4){if(sub.length)sub.push(sub[0]);}
+        else break;
+      }
+      flush();
+      for(const s of subs){
+        if(stroke&&!s.curved)for(let j=1;j<s.p.length;j++)lines.push({x1:s.p[j-1][0],y1:s.p[j-1][1],x2:s.p[j][0],y2:s.p[j][1],w:lw*sc});
+        else shapes.push({p:s.p,curved:s.curved});
+      }
+    }
+  }
+  return {glyphs,lines,shapes,texts};
+}
+/* which notation symbol a character is: SMuFL code points (Bravura, Leland and other modern fonts), or the
+   older Sonata layout shared by Sibelius's Opus and Finale's Maestro */
+const SHEET_FONT=/opus|maestro|petrucci|sonata|engraver|helsinki|inkpen|reprise|bravura|leland|petaluma|finale|mscore|musescore|gonville|november|sebastian|golden/i;
+const SHEET_SMUFL={0xE050:'gclef',0xE052:'gclef8b',0xE053:'gclef8a',0xE062:'fclef',0xE064:'fclef8b',0xE05C:'cclef',
+  0xE0A2:'whole',0xE0A3:'half',0xE0A4:'black',0xE260:'flat',0xE261:'natural',0xE262:'sharp',0xE263:'dsharp',0xE264:'dflat',
+  0xE240:'flag8',0xE241:'flag8',0xE242:'flag16',0xE243:'flag16',0xE244:'flag32',0xE245:'flag32',
+  0xE4E3:'rest4',0xE4E4:'rest2',0xE4E5:'rest1',0xE4E6:'rest8',0xE4E7:'rest16',0xE4E8:'rest32',
+  0xE1E7:'dot',0xE043:'rdots',0xE044:'rdots',0xE08A:'common',0xE08B:'cut',0xE4C0:'fermata',0xE4C1:'fermata',0xE047:'segno',0xE048:'coda'};
+const SHEET_SONATA={'&':'gclef','V':'gclef8b','?':'fclef','B':'cclef','œ':'black','˙':'half','w':'whole','b':'flat','n':'natural','#':'sharp',
+  '‹':'dsharp','Ü':'dsharp','∫':'dflat','j':'flag8','J':'flag8','r':'flag16','R':'flag16','Œ':'rest1','‰':'rest8','≈':'rest16','®':'rest32',
+  'Ó':'rest2','∑':'rest4','™':'dot','k':'dot','c':'common','C':'cut','U':'fermata','u':'fermata','%':'segno','ﬁ':'coda','\uFB01':'coda'};
+function sheetSym(g){
+  const cp=g.c.codePointAt(0);
+  if(cp>=0xE000&&cp<=0xF8FF){if(cp>=0xE080&&cp<=0xE089)return 'd'+(cp-0xE080);return SHEET_SMUFL[cp]||null;}
+  if(!SHEET_FONT.test(g.f))return null;
+  if(g.c>='0'&&g.c<='9')return 'd'+g.c;
+  return SHEET_SONATA[g.c]||null;
+}
+const SHEET_STEP=[0,2,4,5,7,9,11],SHEET_REST={rest4:4,rest2:2,rest1:1,rest8:.5,rest16:.25,rest32:.125},SHEET_ALT={flat:-1,natural:0,sharp:1,dsharp:2,dflat:-2};
+const SHEET_CLEF={gclef:32,gclef8b:25,gclef8a:39,fclef:24,fclef8b:17,cclef:28};   /* the note on the clef's own line, as octave*7+letter with C4=28 */
+
+function sheetRead(pages){
+  const score={measures:[],pages:pages.map(p=>({w:p.w,h:p.h})),staves:1,warnings:[],title:'',bpm:0,found:0};
+  const carry={clef:[],key:[],meter:null,tie:[]};
+  pages.forEach((pg,pi)=>sheetPage(pg,pi,score,carry));
+  const M=score.measures;
+  M.forEach((m,i)=>{m.i=i;});
+  /* which endings belong together, so a D.C. pass can take the last one */
+  M.forEach((m,i)=>{if(m.volta){let j=i+1,last=true;while(j<M.length&&M[j].volta){if(Math.max(...M[j].volta)>Math.max(...m.volta))last=false;j++;}m.lastVolta=last;}});
+  const codas=M.filter(m=>m.coda);
+  if(codas.length>=2){codas[0].toCoda=codas[0].coda;codas[codas.length-1].codaStart=true;}
+  else if(codas.length===1){const t=M.find(m=>m.toCodaText);if(t&&t!==codas[0]){t.toCoda='end';codas[0].codaStart=true;}}
+  score.found=M.reduce((n,m)=>n+m.notes.length,0);
+  score.odd=M.filter(m=>m.odd).length;
+  return score;
+}
+function sheetPage(pg,pi,score,carry){
+  const H=pg.h,near=(a,b,t)=>Math.abs(a-b)<=t;
+  const G=pg.glyphs.map(g=>({f:g.f,c:g.c,x:g.x,y:H-g.y,s:g.s,k:sheetSym(g)}));
+  const hl=[],vl=[],shapes=[];
+  const addLine=(x1,y1,x2,y2,w)=>{
+    if(Math.abs(y1-y2)<.4&&Math.abs(x1-x2)>1)hl.push({x1:Math.min(x1,x2),x2:Math.max(x1,x2),y:(y1+y2)/2,w});
+    else if(Math.abs(x1-x2)<.4&&Math.abs(y1-y2)>1)vl.push({y1:Math.min(y1,y2),y2:Math.max(y1,y2),x:(x1+x2)/2,w});
+  };
+  pg.lines.forEach(l=>addLine(l.x1,H-l.y1,l.x2,H-l.y2,l.w));
+  pg.shapes.forEach(s=>{
+    const p=s.p.map(q=>[q[0],H-q[1]]);let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;
+    p.forEach(q=>{x1=Math.min(x1,q[0]);y1=Math.min(y1,q[1]);x2=Math.max(x2,q[0]);y2=Math.max(y2,q[1]);});
+    const o={p,curved:s.curved,x1,y1,x2,y2};
+    /* some programs draw stems, barlines and staff lines as thin filled boxes */
+    if(!s.curved&&p.length<=5&&p.every(q=>(near(q[0],x1,.05)||near(q[0],x2,.05))&&(near(q[1],y1,.05)||near(q[1],y2,.05)))){
+      const w=x2-x1,h=y2-y1;
+      if(h<1.3&&w>4*h){hl.push({x1,x2,y:(y1+y2)/2,w:h});return;}
+      if(w<1.3&&h>4*w){vl.push({y1,y2,x:(x1+x2)/2,w});return;}
+    }
+    shapes.push(o);
+  });
+  /* staves: five long lines, evenly spaced */
+  const rows=[];
+  /* a staff line may be drawn in one stroke or measure by measure, so pieces that touch are joined first */
+  const runs=[];
+  hl.slice().sort((a,b)=>Math.abs(a.y-b.y)>.25?a.y-b.y:a.x1-b.x1).forEach(l=>{const r=runs[runs.length-1];if(r&&near(r.y,l.y,.25)&&l.x1<=r.x2+2)r.x2=Math.max(r.x2,l.x2);else runs.push({y:l.y,x1:l.x1,x2:l.x2});});
+  runs.filter(l=>l.x2-l.x1>60).forEach(l=>{const r=rows[rows.length-1];if(r&&near(r.y,l.y,.25)){r.x1=Math.min(r.x1,l.x1);r.x2=Math.max(r.x2,l.x2);}else rows.push(l);});
+  const staves=[];
+  for(let i=0;i+4<rows.length;){
+    const r=rows.slice(i,i+5),sp=(r[4].y-r[0].y)/4;
+    if(sp>2.5&&sp<14&&r.every((l,j)=>near(l.y,r[0].y+j*sp,sp*.12)&&l.x2-l.x1>.6*(r[0].x2-r[0].x1))){
+      staves.push({y:r.map(l=>l.y),sp,top:r[0].y,bot:r[4].y,x1:Math.min(...r.map(l=>l.x1)),x2:Math.max(...r.map(l=>l.x2))});i+=5;
+    }else i++;
+  }
+  if(!staves.length)return;
+  /* systems: staves joined by a line down their left edge or by barlines */
+  const systems=[];
+  staves.forEach((st,i)=>{
+    const prev=staves[i-1],sys=systems[systems.length-1];
+    if(prev&&vl.some(l=>l.x>=st.x1-st.sp&&l.x<=st.x2+st.sp&&l.y1<=prev.top+st.sp*.3&&l.y2>=st.top-st.sp*.3))sys.staves.push(st);
+    else systems.push({staves:[st]});
+  });
+  const textUsed=new Set(),texts=sheetWords(pg.texts,H);
+  systems.forEach(sys=>{const S=sys.staves;sys.x1=Math.min(...S.map(s=>s.x1));sys.x2=Math.max(...S.map(s=>s.x2));sys.top=S[0].top;sys.bot=S[S.length-1].bot;});
+  systems.forEach((sys,sn)=>{
+    const S=sys.staves,sp=S[0].sp;
+    const above=systems[sn-1],below=systems[sn+1];
+    sys.y1=above?(above.bot+sys.top)/2:sys.top-12*sp;sys.y2=below?(sys.bot+below.top)/2:sys.bot+12*sp;
+    score.staves=Math.max(score.staves,S.length);
+    const inSys=o=>o.y>sys.y1&&o.y<=sys.y2;
+    const staffOf=y=>{let b=0,bd=1e9;S.forEach((s,i)=>{const d=y<s.top?s.top-y:y>s.bot?y-s.bot:0;if(d<bd){bd=d;b=i;}});return b;};
+    const sym=G.filter(g=>g.k&&inSys(g));
+    sym.forEach(g=>{g.si=staffOf(g.y);});
+    const big=g=>g.s>3.2*sp;                       /* full size, so not a grace or cue note */
+    const heads=sym.filter(g=>(g.k==='black'||g.k==='half'||g.k==='whole')&&big(g));
+    /* the head's drawn width, measured from where up-stems sit */
+    const dxs=[];
+    heads.forEach(h=>{let b=null;vl.forEach(l=>{const d=l.x-h.x;if(d>.8*sp&&d<1.7*sp&&h.y>=l.y1-.3*sp&&h.y<=l.y2+.3*sp&&(b===null||d<b))b=d;});if(b!==null)dxs.push(b);});
+    dxs.sort((a,b)=>a-b);
+    const hw=dxs.length?dxs[dxs.length>>1]:1.25*sp;
+    heads.forEach(h=>{h.cx=h.x+hw/2;});
+    const headAt=(x,y)=>heads.some(h=>near(h.y,y,.7*sp)&&(near(h.x,x,.35*sp)||near(h.x+hw,x,.35*sp)));
+    /* barlines run the full height of the system */
+    const barL=[],stemL=[];
+    vl.forEach(l=>{
+      if(l.x<sys.x1-sp||l.x>sys.x2+sp||l.y2<sys.y1||l.y1>sys.y2)return;
+      /* a barline crosses every staff of the system, in one stroke or one per staff, and stops at the outer lines */
+      const covers=(o,s)=>o.y1<=s.top+.25*sp&&o.y2>=s.bot-.25*sp;
+      const inside=l.y1>=sys.top-(S.length>1?.6:.15)*sp&&l.y2<=sys.bot+(S.length>1?.6:.15)*sp;
+      if(inside&&S.some(s=>covers(l,s))&&S.every(s=>vl.some(o=>near(o.x,l.x,.3*sp)&&covers(o,s)))){
+        if(!(headAt(l.x,l.y1)||headAt(l.x,l.y2))){barL.push(l);return;}
+      }
+      if(l.y2-l.y1>=1.5*sp&&l.w<.35*sp)stemL.push(l);
+    });
+    barL.sort((a,b)=>a.x-b.x);
+    const thin=barL.length?Math.min(...barL.map(l=>l.w)):1;
+    const bounds=[];
+    barL.forEach(l=>{const b=bounds[bounds.length-1];if(b&&l.x-b.x2<1.3*sp){b.x2=l.x;b.n++;b.thick=b.thick||l.w>1.8*thin;}else bounds.push({x1:l.x,x2:l.x,n:1,thick:l.w>1.8*thin});});
+    /* repeat dots sit in the two middle spaces beside a thick barline */
+    const dots=sym.filter(g=>g.k==='dot'),rdots=sym.filter(g=>g.k==='rdots');
+    bounds.forEach(b=>{
+      if(!b.thick)return;
+      dots.concat(rdots).forEach(d=>{
+        const st=S[d.si],mid=d.k==='rdots'||near(d.y,(st.y[1]+st.y[2])/2,.25*sp)||near(d.y,(st.y[2]+st.y[3])/2,.25*sp);
+        if(!mid)return;
+        if(d.x<b.x1&&b.x1-d.x<2*sp){b.end=true;d.used=true;}
+        else if(d.x>b.x2&&d.x-b.x2<2*sp){b.start=true;d.used=true;}
+      });
+    });
+    while(bounds.length&&bounds[0].x1<sys.x1+sp)bounds.shift();
+    const edges=[{x1:sys.x1,x2:sys.x1}].concat(bounds);
+    if(sys.x2-edges[edges.length-1].x2>2*sp)edges.push({x1:sys.x2,x2:sys.x2});
+    /* clefs, key signature and time signature, each staff on its own */
+    const clefs=S.map((st,i)=>sym.filter(g=>SHEET_CLEF[g.k]&&g.si===i).sort((a,b)=>a.x-b.x).map(g=>{
+      let ln=0;st.y.forEach((y,j)=>{if(Math.abs(y-g.y)<Math.abs(st.y[ln]-g.y))ln=j;});
+      return {x:g.x,y:st.y[ln],ref:SHEET_CLEF[g.k]};
+    }));
+    const accs=sym.filter(g=>g.k in SHEET_ALT&&big(g)).sort((a,b)=>a.x-b.x);
+    accs.forEach(a=>{
+      let b=null;heads.forEach(h=>{const d=h.x-a.x;if(h.si===a.si&&near(h.y,a.y,.3*sp)&&d>.3*sp&&d<4.5*sp&&(!b||d<b.x-a.x))b=h;});
+      a.head=b;
+    });
+    const keyAt=S.map(()=>[]);                      /* key changes: {x, map letter→alter} */
+    S.forEach((st,i)=>{
+      const mine=accs.filter(a=>a.si===i);
+      const chain=(from,reach,needFree)=>{
+        const run=[];let x=from,r=reach;
+        for(const a of mine){if(a.x<=from)continue;if(a.x-x>r)break;if(needFree&&a.head)break;run.push(a);x=a.x;r=1.7*sp;}
+        return run;
+      };
+      const read=run=>{const k={};run.forEach(a=>{a.sig=true;a.head=null;if(a.k!=='natural'){const c=clefAt(i,a.x);k[(((c.ref+Math.round((c.y-a.y)/(sp/2)))%7)+7)%7]=SHEET_ALT[a.k];}});return k;};
+      const c0=clefs[i][0];
+      if(c0&&c0.x<sys.x1+6*sp){const run=chain(c0.x,4.8*sp,false);keyAt[i].push({x:c0.x,k:read(run)});}
+      bounds.forEach(b=>{const run=chain(b.x2,2.2*sp,true);if(run.length&&run.every(a=>!a.head))keyAt[i].push({x:b.x2,k:read(run)});});
+      keyAt[i].sort((a,b)=>a.x-b.x);
+    });
+    function clefAt(i,x){
+      let c=null;clefs[i].forEach(k=>{if(k.x<=x+.01)c=k;});
+      if(c)return c;
+      const st=S[i],old=carry.clef[i];
+      return old?{x:0,y:st.y[old.line],ref:old.ref}:{x:0,y:st.y[3],ref:32};
+    }
+    const keyOf=(i,x)=>{let k=null;keyAt[i].forEach(e=>{if(e.x<=x)k=e.k;});return k||carry.key[i]||{};};
+    const meterAt=[];
+    S.forEach((st,i)=>{
+      const ds=sym.filter(g=>g.si===i&&/^d\d$/.test(g.k)&&g.y>st.top-.6*sp&&g.y<st.bot+.6*sp&&big(g)).sort((a,b)=>a.x-b.x);
+      const groups=[];
+      ds.forEach(d=>{const g=groups[groups.length-1];if(g&&d.x-g.x<2.2*sp)g.d.push(d);else groups.push({x:d.x,d:[d]});});
+      groups.forEach(g=>{
+        const mid=st.y[2],num=g.d.filter(d=>d.y<mid+.2*sp).map(d=>d.k[1]).join(''),den=g.d.filter(d=>d.y>=mid+.2*sp).map(d=>d.k[1]).join('');
+        if(num&&den&&+den)meterAt.push({x:g.x,len:+num*4/+den});
+      });
+      sym.filter(g=>g.si===i&&(g.k==='common'||g.k==='cut')&&g.y>st.top&&g.y<st.bot).forEach(g=>meterAt.push({x:g.x,len:4}));
+    });
+    meterAt.sort((a,b)=>a.x-b.x);
+    /* stems gather heads into chords */
+    const stems=stemL.map(l=>({x:l.x,y1:l.y1,y2:l.y2,heads:[]}));
+    heads.forEach(h=>{
+      let b=null,be=1e9;
+      stems.forEach(s=>{
+        if(h.y<s.y1-.4*sp||h.y>s.y2+.4*sp)return;
+        const e=Math.min(Math.abs(s.x-h.x),Math.abs(s.x-(h.x+hw)));
+        if(e<.3*sp&&e<be){be=e;b=s;}
+      });
+      if(b&&h.k!=='whole'){b.heads.push(h);h.stem=b;}
+    });
+    const beams=shapes.filter(s=>!s.curved&&s.p.length<=6&&s.x2-s.x1>.7*sp&&s.y1>sys.y1&&s.y2<sys.y2).map(s=>{
+      const xs=s.p.map(q=>q[0]),L=s.p.filter(q=>near(q[0],s.x1,.05)),R=s.p.filter(q=>near(q[0],s.x2,.05));
+      if(L.length<2||R.length<2||Math.max(...xs)-Math.min(...xs)<.1)return null;
+      const yl=(Math.min(...L.map(q=>q[1]))+Math.max(...L.map(q=>q[1])))/2,yr=(Math.min(...R.map(q=>q[1]))+Math.max(...R.map(q=>q[1])))/2;
+      const th=Math.max(...L.map(q=>q[1]))-Math.min(...L.map(q=>q[1]));
+      return th>.25*sp&&th<.9*sp?{x1:s.x1,x2:s.x2,yl,yr}:null;
+    }).filter(Boolean);
+    const flags=sym.filter(g=>/^flag/.test(g.k));
+    const chords=[];
+    stems.forEach(s=>{
+      if(!s.heads.length)return;
+      const my=s.heads.reduce((a,h)=>a+h.y,0)/s.heads.length,up=my>(s.y1+s.y2)/2,free=up?s.y1:s.y2;
+      const type=s.heads[0].k;let base=type==='half'?2:1;
+      if(type==='black'){
+        let n=0;
+        beams.forEach(b=>{if(s.x<b.x1-.3*sp||s.x>b.x2+.3*sp)return;const y=b.yl+(b.yr-b.yl)*(Math.min(b.x2,Math.max(b.x1,s.x))-b.x1)/(b.x2-b.x1);if(Math.abs(y-free)<2.7*sp&&y>s.y1-.5*sp&&y<s.y2+.5*sp)n++;});
+        if(!n)flags.forEach(g=>{if(near(g.x,s.x,.6*sp)&&near(g.y,free,2.2*sp))n=Math.max(n,g.k==='flag8'?1:g.k==='flag16'?2:3);});
+        base=1/Math.pow(2,n);
+      }
+      chords.push({x:up?s.x-hw:s.x,heads:s.heads,base,si:staffOf((s.y1+s.y2)/2<S[0].top?S[0].top:(up?Math.max(...s.heads.map(h=>h.y)):Math.min(...s.heads.map(h=>h.y)))),up});
+    });
+    /* heads with no stem: whole notes */
+    heads.filter(h=>!h.stem).sort((a,b)=>a.x-b.x).forEach(h=>{
+      const c=chords.find(c=>c.loose&&c.si===h.si&&(near(c.x,h.x,.45*sp)||(near(Math.abs(c.x-h.x),hw,.35*sp)&&c.heads.some(o=>near(o.y,h.y,.6*sp)))));
+      if(c)c.heads.push(h);else chords.push({x:h.x,heads:[h],base:h.k==='whole'?4:h.k==='half'?2:1,si:h.si,loose:true});
+    });
+    /* augmentation dots */
+    const seen=new Set();
+    dots.filter(d=>!d.used).forEach(d=>{
+      const key=Math.round(d.x*4)+'_'+Math.round(d.y*4);if(seen.has(key))return;seen.add(key);
+      let b=null;heads.forEach(h=>{const dx=d.x-(h.x+hw);if(dx>-.3*sp&&dx<2.8*sp&&near(d.y,h.y,.7*sp)&&(!b||dx<d.x-(b.x+hw)))b=h;});
+      if(b){(b.dotx=b.dotx||new Set()).add(Math.round(d.x*2));return;}
+      d.loose=true;
+    });
+    chords.forEach(c=>{const n=Math.max(0,...c.heads.map(h=>h.dotx?h.dotx.size:0));c.dur=c.base*(2-1/Math.pow(2,n));});
+    const rests=sym.filter(g=>SHEET_REST[g.k]&&big(g)).map(g=>{
+      const n=dots.filter(d=>d.loose&&d.si===g.si&&d.x>g.x&&d.x-g.x<3.2*sp&&near(d.y,g.y,1.2*sp)).length;
+      return {x:g.x,si:g.si,rest:true,whole:g.k==='rest4',dur:SHEET_REST[g.k]*(2-1/Math.pow(2,n)),heads:[]};
+    });
+    /* words and signs that steer the playing order */
+    const words=texts.filter(inSys);
+    const ferm=sym.filter(g=>g.k==='fermata'),signs=sym.filter(g=>g.k==='coda'||g.k==='segno');
+    /* measures */
+    const first=score.measures.length;
+    for(let e=0;e+1<edges.length;e++){
+      const L=edges[e],R=edges[e+1],x1=L.x2,x2=R.x1;
+      const ev=chords.concat(rests).filter(c=>c.x>x1-.3*sp&&c.x<x2-.3*sp).sort((a,b)=>a.x-b.x);
+      const mt=meterAt.filter(t=>t.x>=x1-sp&&t.x<x2);if(mt.length)carry.meter=mt[mt.length-1].len;
+      if(!ev.length){if(L.start)carry.pendingStart=true;continue;}
+      const m={page:pi,x1,x2,y1:sys.top-2*sp,y2:sys.bot+2*sp,sp,notes:[],cols:[],holds:[],len:0,meter:carry.meter};
+      if(L.start||carry.pendingStart)m.startRepeat=true;carry.pendingStart=false;
+      if(R.end)m.endRepeat=true;
+      if(R.start)carry.pendingStart=true;
+      /* time: things lined up vertically sound together; each column starts when the note before it ends */
+      const timed=ev.filter(c=>!c.whole),cols=[];
+      timed.forEach(c=>{const k=cols[cols.length-1];if(k&&c.x-k.x<.7*sp)k.ev.push(c);else cols.push({x:c.x,ev:[c]});});
+      const multi={};cols.forEach(k=>{const n={};k.ev.forEach(c=>{n[c.si]=(n[c.si]||0)+1;if(n[c.si]>1)multi[c.si]=true;});});
+      const prev={};let tp=0;const all=[];
+      cols.forEach((k,ki)=>{
+        let t=0;
+        if(ki){
+          const own=k.ev.filter(c=>!multi[c.si]&&prev[c.si]).map(c=>prev[c.si].t+prev[c.si].dur);
+          if(own.length)t=Math.max(...own);
+          else{const ends=all.map(c=>c.t+c.dur).filter(v=>v>tp+1e-6);t=ends.length?Math.min(...ends):tp;}
+        }
+        k.t=t;tp=t;k.ev.forEach(c=>{c.t=t;prev[c.si]=c;all.push(c);});
+      });
+      m.len=all.length?Math.max(...all.map(c=>c.t+c.dur)):0;
+      if(carry.meter&&(m.len===0||ev.some(c=>c.whole)))m.len=Math.max(m.len,carry.meter);
+      ev.filter(c=>c.whole).forEach(c=>{c.t=0;c.dur=m.len;});
+      if(carry.meter&&Math.abs(m.len-carry.meter)>1e-6)m.short=m.len<carry.meter?1:2;
+      m.cols=cols.map(k=>({t:k.t,x:k.x+hw/2}));
+      /* pitches: clef, key signature, then accidentals that last to the barline */
+      const state=S.map(()=>({}));
+      ev.forEach(c=>c.heads.slice().sort((a,b)=>a.x-b.x).forEach(h=>{
+        const cl=clefAt(h.si,h.x),d=cl.ref+Math.round((cl.y-h.y)/(sp/2)),a=accs.find(q=>q.head===h),st=state[h.si];
+        if(a)st[d]=SHEET_ALT[a.k];
+        const alt=d in st?st[d]:(keyOf(h.si,h.x)[((d%7)+7)%7]||0);
+        const n={t:c.t,dur:c.dur,midi:12*(Math.floor(d/7)+1)+SHEET_STEP[((d%7)+7)%7]+alt,staff:h.si,x:h.cx,y:h.y,d};
+        h.note=n;m.notes.push(n);
+      }));
+      ferm.forEach(g=>{
+        if(g.x<x1-sp||g.x>x2)return;
+        let k=null;cols.forEach(q=>{if(!k||Math.abs(q.x-g.x)<Math.abs(k.x-g.x))k=q;});
+        if(k&&Math.abs(k.x-g.x)<2*sp&&!m.holds.some(h=>h.t===k.t))m.holds.push({t:k.t,extra:Math.min(...k.ev.map(c=>c.dur))});
+      });
+      signs.forEach(g=>{if((g.x>=x1-sp&&g.x<x2)||(e===0&&g.x<x1)){if(g.k==='segno')m.segno=true;else m.coda=g.x<(x1+x2)/2?'start':'end';}});
+      words.forEach(t=>{
+        if(textUsed.has(t.ti))return;
+        const s=t.s.replace(/\s+/g,' ');
+        /* ending numbers: "1." or a bare "1" tucked under the start of its bracket */
+        const brk=t.y<sys.top&&hl.filter(l=>l.y<t.y+sp&&t.y-l.y<4*sp&&l.x1<=t.x+sp&&l.x2>t.x&&l.x2-l.x1>3*sp&&l.x2-l.x1<.9*(sys.x2-sys.x1)).sort((a,b)=>b.x2-a.x2)[0];
+        const v=/^(\d)\.(?:\s*(\d)\.)?$/.exec(s)||(brk&&t.x-brk.x1<3*sp&&/^(\d)(?:[,\s]+(\d))?$/.exec(s));
+        /* an ending number sits at the start of its measure; other words are placed by their middle */
+        const tx=v?t.x:(t.x+t.x2)/2;
+        if(!((tx>=x1-sp&&tx<x2)||(e===0&&tx<x1)||(e+2===edges.length&&tx>=x2)))return;
+        if(v&&t.y<sys.top){
+          textUsed.add(t.ti);
+          const nums=[+v[1]].concat(v[2]?[+v[2]]:[]);
+          /* the bracket drawn over the ending says how many measures it covers */
+          m.volta=nums;m.voltaTo=brk?brk.x2:x2;
+          return;
+        }
+        if(/\bD\.?\s?C\b|da capo/i.test(s)){m.jump='dc';m.al=/coda/i.test(s)?'coda':/fine/i.test(s)?'fine':'';textUsed.add(t.ti);}
+        else if(/\bD\.?\s?S\b|dal segno/i.test(s)){m.jump='ds';m.al=/coda/i.test(s)?'coda':/fine/i.test(s)?'fine':'';textUsed.add(t.ti);}
+        else if(/^fine\.?$/i.test(s)){m.fine=true;textUsed.add(t.ti);}
+        else if(/to coda/i.test(s)){m.toCodaText=true;textUsed.add(t.ti);}
+        const bpm=/=\s*(?:c(?:irc)?a?\.?\s*)?(\d{2,3})\b/.exec(s);
+        if(bpm&&!score.bpm&&+bpm[1]>=30&&+bpm[1]<=260)score.bpm=+bpm[1];
+      });
+      score.measures.push(m);
+    }
+    const mine=score.measures.slice(first);
+    /* an ending's bracket can run over several measures */
+    mine.forEach((m,i)=>{if(m.volta)for(let j=i+1;j<mine.length&&!mine[j].volta&&(mine[j].x1+mine[j].x2)/2<m.voltaTo;j++)mine[j].volta=m.volta;});
+    /* a measure that does not add up is worth flagging, apart from a pickup and the bars split around a repeat */
+    mine.forEach((m,i)=>{const k=first+i;if(m.short&&!(k===0&&m.short===1)&&!(m.short===1&&(m.endRepeat||m.startRepeat||m.volta||(score.measures[k+1]&&score.measures[k+1].startRepeat))))m.odd=true;});
+    /* ties: a curve from one head to the next head of the same pitch */
+    const done=new Set(),pend=carry.tie;carry.tie=[];
+    pend.forEach(old=>{const h=heads.filter(h=>h.note&&h.si===old.staff&&h.note.d===old.d&&h.x<sys.x1+.35*(sys.x2-sys.x1)).sort((a,b)=>a.x-b.x)[0];if(h&&!h.note.tied&&h.note===mine[0].notes.find(n=>n===h.note)){h.note.tied=true;h.note.root=old.root||old;(old.root||old).dur+=h.note.dur;}});
+    shapes.filter(s=>s.curved&&s.y1>sys.y1&&s.y2<sys.y2&&s.x2-s.x1>sp).sort((a,b)=>a.x1-b.x1).forEach(s=>{
+      const key=Math.round(s.x1)+'_'+Math.round(s.x2)+'_'+Math.round(s.p[0][1]);if(done.has(key))return;done.add(key);
+      const ys=s.p[0][1],ye=s.p.reduce((b,q)=>q[0]>b[0]?q:b,s.p[0])[1];
+      const A=heads.filter(h=>h.note&&near(h.x+hw,s.x1,1.3*sp)&&near(h.y,ys,1.3*sp)).sort((a,b)=>Math.abs(a.y-ys)-Math.abs(b.y-ys));
+      for(const a of A){
+        const b=heads.filter(h=>h.note&&h!==a&&h.si===a.si&&h.note.d===a.note.d&&near(h.x,s.x2,1.3*sp)&&near(h.y,ye,1.3*sp)&&h.x>a.x)[0];
+        if(b){if(!b.note.tied){b.note.tied=true;b.note.midi=a.note.midi;const r=a.note.root||a.note;b.note.root=r;r.dur+=b.note.dur;}return;}
+      }
+      /* a tie that runs off the end of the line carries on into the next one */
+      if(A.length&&s.x2>sys.x2-2*sp&&!heads.some(h=>h.x>A[0].x+hw&&h.si===A[0].si))carry.tie.push(A[0].note);
+    });
+    S.forEach((st,i)=>{
+      const c=clefs[i][clefs[i].length-1];if(c)carry.clef[i]=({line:st.y.indexOf(c.y),ref:c.ref});
+      const k=keyAt[i][keyAt[i].length-1];if(k)carry.key[i]=k.k;
+    });
+  });
+  if(!score.title&&pi===0){
+    const top=texts.filter(t=>t.y<staves[0].top&&t.s.length>2).sort((a,b)=>b.size-a.size||a.y-b.y)[0];
+    if(top)score.title=top.s.replace(/\s+/g,' ');
+  }
+}
+/* words: some programs place every letter on its own, so letters on one baseline are joined back up */
+function sheetWords(list,H){
+  const out=[];
+  list.filter(t=>!SHEET_FONT.test(t.f)&&!/[\uE000-\uF8FF]/.test(t.s)).map(t=>({s:t.s,x:t.x,x2:t.x2,y:H-t.y,size:t.size,f:t.f})).sort((a,b)=>Math.abs(a.y-b.y)>.5?a.y-b.y:a.x-b.x).forEach(t=>{
+    const p=out[out.length-1];
+    if(p&&p.f===t.f&&Math.abs(p.size-t.size)<.1&&Math.abs(p.y-t.y)<=.5&&t.x-p.x2<.7*t.size&&t.x>=p.x2-.2*t.size){p.s+=(t.x-p.x2>.18*t.size?' ':'')+t.s;p.x2=t.x2;}
+    else out.push(t);
+  });
+  out.forEach((t,i)=>{t.ti=i;});
+  return out;
+}
+/* the order measures are played in: repeats with numbered endings, then D.C. or D.S., to the coda or Fine */
+function sheetOrder(score,follow){
+  const M=score.measures,order=[];
+  if(!follow)return M.map((m,i)=>i);
+  const done={},coda=M.findIndex(m=>m.codaStart),segno=Math.max(0,M.findIndex(m=>m.segno));
+  let i=0,back=0,pass=1,jumped=false,inVolta=false,guard=0;
+  while(i<M.length&&guard++<4000){
+    const m=M[i];
+    if(m.startRepeat&&!done['s'+i]){back=i;}
+    if(m.volta){
+      if(jumped?!m.lastVolta:!m.volta.includes(pass)&&!(pass>Math.max(...m.volta)&&m.lastVolta)){i++;continue;}
+      if(pass>1)inVolta=true;
+    }else if(inVolta){inVolta=false;pass=1;back=i;}
+    if(jumped&&coda>=0&&m.toCoda==='start'&&i<coda){i=coda;continue;}
+    order.push(i);
+    if(jumped&&m.fine)break;
+    if(jumped&&coda>=0&&m.toCoda==='end'&&i<coda){i=coda;continue;}
+    if(m.endRepeat&&!jumped){
+      done[i]=(done[i]||0)+1;
+      const times=m.volta?Math.max(2,Math.max(...m.volta)+1):2;
+      if(done[i]<times){pass++;i=back;continue;}
+      pass=1;back=i+1;
+    }
+    if(m.jump&&!jumped){jumped=true;pass=1;i=m.jump==='dc'?0:segno;continue;}
+    /* the coda is only reached by its jump, so playing stops at the sign if nothing sent us there */
+    if(coda>=0&&i+1===coda&&!jumped&&M.some(q=>q.jump))break;
+    i++;
+  }
+  return order;
+}
+/* notes in beats from the start, in playing order. Tied notes are already folded into the note that starts them. */
+function sheetTimeline(score,follow){
+  const order=sheetOrder(score,follow),notes=[],marks=[];let T=0;
+  order.forEach(mi=>{
+    const m=score.measures[mi],holds=m.holds.slice().sort((a,b)=>a.t-b.t);
+    const shift=t=>holds.reduce((s,h)=>s+(h.t<t-1e-6?h.extra:0),0);
+    m.notes.forEach(n=>{
+      if(n.tied)return;
+      const grow=holds.reduce((s,h)=>s+(h.t>=n.t-1e-6&&h.t<n.t+Math.min(n.dur,m.len-n.t)-1e-6?h.extra:0),0);
+      notes.push({t:T+n.t+shift(n.t),dur:n.dur+grow,midi:n.midi,staff:n.staff,m:mi,x:n.x,y:n.y,page:m.page});
+    });
+    const len=m.len+holds.reduce((s,h)=>s+h.extra,0);
+    marks.push({t:T,len,m:mi,cols:m.cols.map(c=>({t:T+c.t+shift(c.t),x:c.x}))});
+    T+=len;
+  });
+  notes.sort((a,b)=>a.t-b.t||a.midi-b.midi);
+  return {notes,marks,total:T,order};
+}
+module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ALT,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,roman,rootlessVoicing,segment,seventh,sheetExtract,sheetOrder,sheetPage,sheetRead,sheetSym,sheetTimeline,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
