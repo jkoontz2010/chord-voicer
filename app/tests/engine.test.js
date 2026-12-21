@@ -91,7 +91,27 @@ test('the reading drills put each note at its own key', () => {
   same([fs.midi, fs.fifths, fs.short], [66, 1, 'F♯4 in G']);
   /* the octave counts */
   const it = drillItem('bass', '24:0:0', 'up'), st = drillStart();
-  same(drillReadFeed(it, st, 65), { type: 'slip', midi: 65, octave: true, up: false });
+  same(drillReadFeed(it, st, 65), { type: 'slip', i: 0, midi: 65, octave: true, up: false });
   same(drillReadFeed(it, st, 52).octave, false);
   same(drillReadFeed(it, st, 53), { type: 'done', clean: false, slips: 2 });
+});
+
+test('reading phrases stay near, keep one key signature and are read left to right', () => {
+  const { DRILLS, drillKeys, drillStart, drillReadFeed, readPhrase } = app;
+  const rand = rng(7), none = () => undefined;
+  const keys = drillKeys('treble', 'smart', Object.keys(DRILLS.treble.variants), null);
+  for (let n = 0; n < 200; n++) {
+    const start = keys[Math.floor(rand() * keys.length)], p = readPhrase('treble', keys, start, 8, none, 0, rand);
+    same([p.key, p.notes.length], [start, 8]);
+    p.parts.forEach((x, i) => {
+      if (i) assert.ok(x.d !== p.parts[i - 1].d && Math.abs(x.d - p.parts[i - 1].d) <= 4, 'near: ' + p.label);
+      if (p.fifths) assert.ok(x.fifths === p.fifths || (!x.fifths && !x.acc), 'one signature: ' + p.label);
+      else assert.ok(!x.fifths, 'no signature: ' + p.label);
+    });
+  }
+  const p = readPhrase('bass', drillKeys('bass', 'smart', ['lines'], null), '18:0:0', 4, none, 0, rng(3)), st = drillStart();
+  same(drillReadFeed(p, st, p.notes[0]).type, 'ok');
+  same(drillReadFeed(p, st, p.notes[1] + 12).i, 1);
+  p.notes.slice(1).forEach(m => drillReadFeed(p, st, m));
+  same([st.done, st.slips, st.miss], [true, 1, { 1: 1 }]);
 });

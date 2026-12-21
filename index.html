@@ -363,7 +363,7 @@ h2.tview{font-size:1.5rem}
 #smBMsg{margin:0;font-size:.98rem}
 #smBQuiz .btn{min-width:64px;min-height:46px;font:600 1.1rem var(--mono)}
 .smbstaff{display:block;width:240px;max-width:100%;height:auto}
-.dstaff .smbstaff{width:360px}
+.dstaff .smbstaff{width:360px;max-width:100%}
 .smbsym{font:700 2rem var(--display);color:var(--accent)}
 .smbsym small{display:block;font:600 .85rem var(--mono);color:var(--muted)}
 .smpage{container-type:inline-size}
@@ -692,6 +692,7 @@ h2.tview{font-size:1.5rem}
       <label class="field">Order <select id="dOrder"><option value="smart">Adaptive: weakest most often</option><option value="fifths">Circle of fifths</option><option value="chrom">Up by half steps</option><option value="shuf">Shuffled</option></select></label>
       <div class="field" id="dTonicWrap" hidden>Keys <details class="msel" id="dTonicSel"><summary id="dTonicSum">All keys</summary><div class="msel-pop" id="dTonics" role="group" aria-label="Keys to drill"></div></details></div>
       <label class="field" id="dTempoWrap" hidden>Tempo <select id="dTempo"><option value="60">60 BPM</option><option value="72">72 BPM</option><option value="80">80 BPM</option><option value="90">90 BPM</option><option value="100">100 BPM</option><option value="120">120 BPM</option></select></label>
+      <label class="field" id="dPlenWrap" hidden>Notes at a time <select id="dPlen"><option value="1">One</option><option value="4">Four</option><option value="8">Eight</option></select></label>
       <label class="field" id="dDirWrap">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
       <label class="field">Sound <select id="dInstSel"></select></label>
     </div>
@@ -2422,7 +2423,7 @@ function readSets(clef){
 }
 const READ_HELP=c=>'A note appears on the '+(c==='g'?'treble':'bass')+' staff. Play it at its own key: the letter and the octave both count, so a note on the right letter in the wrong octave is a slip and the page says which way to go. '+
   (c==='g'?'The lines from the bottom are E G B D F, the spaces F A C E. Middle C sits on one ledger line below the staff.':'The lines from the bottom are G B D F A, the spaces A C E G. Middle C sits on one ledger line above the staff.')+
-  ' Pick which notes to drill above: start with lines and spaces, then the ledger lines, sharps and flats, and notes changed by a key signature. Adaptive order brings back the notes you are slowest on or miss. A clean note moves on as soon as you let go; after a slip you play it again. Show the notes gives the name and lights the key.';
+  ' Pick which notes to drill above: start with lines and spaces, then the ledger lines, sharps and flats, and notes changed by a key signature. Notes at a time sets how many are on the staff: one, or a short phrase of four or eight to read left to right, mostly by steps and small leaps, without stopping. Adaptive order brings back the notes you are slowest on or miss, and in a phrase each note is scored by itself. A clean go moves on as soon as you let go; after a slip you play it again. Show the notes gives the names and lights the key to play.';
 const DRILLS={
   major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ},
   blacks:{name:'Black keys in each major scale',noun:'scale',set:true,steps:[0,2,4,5,7,9,11],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t]},
@@ -2607,12 +2608,44 @@ function drillShellFeed(item,st,held,midi){
   if(n===want.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:0};}
   return {type:midi==null?'ignore':'ok',n};
 }
-/* reading: the one key the note on the staff stands for. The right letter in the wrong octave is a slip that says which way to go. */
+/* reading: each note on the staff at its own key, left to right. The right note in the wrong octave is a slip that says which way to go.
+   A wrong key is counted against the note being read and the drill waits for the right one. */
 function drillReadFeed(item,st,midi){
   if(st.done)return {type:'ignore'};
-  if(midi===item.midi){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips};}
-  st.slips++;
-  return {type:'slip',midi,octave:mod(midi,12)===mod(item.midi,12),up:item.midi>midi};
+  const want=item.notes[st.i];
+  if(midi===want){
+    st.i++;
+    if(st.i>=item.notes.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips};}
+    return {type:'ok',i:st.i-1};
+  }
+  st.slips++;st.miss[st.i]=(st.miss[st.i]||0)+1;
+  return {type:'slip',i:st.i,midi,octave:mod(midi,12)===mod(want,12),up:want>midi};
+}
+/* a phrase to read: the note picked for the turn, then notes near it, mostly steps and small leaps, each chosen the way
+   the drill chooses (the weaker a note, the more often), all under the first note's key signature. keys: the notes being drilled.
+   rec(key) gives a note's mastery record. */
+function readPhrase(kind,keys,start,len,rec,now,rand){
+  rand=rand||Math.random;
+  const all=keys.map(k=>drillItem(kind,k,'up')),first=all.find(x=>x.key===start)||all[0],f=first.fifths;
+  /* under a key signature: its own notes and the plain ones it leaves alone, no extra sharps or flats. Without one, a sharp or flat now and then */
+  const inSig=x=>f>0?SHARP_ORDER.slice(0,f).includes(x.names[0][0]):f<0?FLAT_ORDER.slice(0,-f).includes(x.names[0][0]):false;
+  const pool=f?all.filter(x=>x.fifths===f||(!x.fifths&&!x.acc&&!inSig(x))):all.filter(x=>!x.fifths),seq=[first];
+  const often=x=>!f&&x.acc?.3:1;
+  while(seq.length<len){
+    const p=seq[seq.length-1];
+    let c=pool.filter(x=>x.d!==p.d&&Math.abs(x.d-p.d)<=4);
+    if(!c.length)c=pool.filter(x=>x.d!==p.d);
+    if(!c.length)c=pool;
+    const w=drillWeights(c.map(x=>x.key),null,rec,now,null).map((v,i)=>Math.max(v,.05)*often(c[i])*(Math.abs(c[i].d-p.d)<=2?1:.45));
+    let r=rand()*w.reduce((a,b)=>a+b,0),i=0;
+    for(;i<c.length-1;i++){r-=w[i];if(r<0)break;}
+    seq.push(c[i]);
+  }
+  const names=seq.map(x=>x.names[0]);
+  return {id:kind+':phrase:'+seq.map(x=>x.key).join(','),key:first.key,kind,tonic:first.tonic,read:true,phrase:true,clef:first.clef,fifths:f,
+    parts:seq,keys:seq.map(x=>x.key),notes:seq.map(x=>x.midi),names,hands:seq.map(x=>x.hands[0]),offs:seq.map(()=>0),deg:seq.map((_,i)=>i),
+    label:names.join(' '),short:first.short,noun:'phrase',turn:0,fing:null,
+    tip:'Left to right: '+names.join(' ')+'.'+(f?' The key signature of '+READ_SIG_NAME[f]+' makes every '+(f>0?SHARP_ORDER.slice(0,f).split('').join(', ')+' sharp':FLAT_ORDER.slice(0,-f).split('').join(', ')+' flat')+'.':'')+' A sharp, flat or natural lasts to the end of the bar.'};
 }
 /* sets: every wanted note has to be pressed, in any order or all at once. Other black keys are slips; white keys are not part of the question.
    'full' means everything has been found; the page waits a moment before calling it, so a wrong key in the same handful still counts. */
@@ -3869,7 +3902,7 @@ function sheetBrushHeld(card,notes){
   if(!same)return 'no';
   return card.type==='voicing'&&mod(Math.min(...notes),12)!==card.low?'no':'yes';
 }
-if(typeof module!=='undefined')module.exports={sheetBrushFor,sheetBrushCards,sheetBrushHeld,sheetDegName,SHEET_BRUSH,sheetHarmony,sheetArrange,sheetTricky,sheetRoman,sheetKey,sheetLhVoicing,sheetNoteName,sheetLessonSteps,sheetQuiz,sheetJudge,sheetExtract,sheetRead,sheetOrder,sheetTimeline,sheetSym,KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillReadFeed,readSets,readMidi,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillTonics,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+if(typeof module!=='undefined')module.exports={sheetBrushFor,sheetBrushCards,sheetBrushHeld,sheetDegName,SHEET_BRUSH,sheetHarmony,sheetArrange,sheetTricky,sheetRoman,sheetKey,sheetLhVoicing,sheetNoteName,sheetLessonSteps,sheetQuiz,sheetJudge,sheetExtract,sheetRead,sheetOrder,sheetTimeline,sheetSym,KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillReadFeed,readPhrase,readSets,readMidi,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillTonics,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -5352,17 +5385,18 @@ function teachInit(){
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY='chordVoicer.drill',DLO=53,DHI=77;
-const DR={open:false,go:null,bpm:80,clicks:[],focus:null,cool:0,fnote:'',kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',quals:null,tonics:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
-try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals','tonics','stats','bpm'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.stats==null)DR.order='smart';if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
+const DR={open:false,go:null,bpm:80,clicks:[],focus:null,cool:0,fnote:'',kind:'major',order:'smart',stats:{},recent:[],t0:0,pslips:0,scored:false,dir:'up',show:false,done:{},cur:'0',plen:1,phr:null,keep:false,quals:null,tonics:null,rearm:false,settle:null,item:null,st:null,wait:null,hear:[],held:new Set(),latch:new Set()};
+try{const s=JSON.parse(localStorage.getItem(DKEY)||'null');if(s){['kind','order','dir','show','done','cur','quals','tonics','stats','bpm','plen'].forEach(k=>{if(s[k]!=null)DR[k]=s[k];});if(s.stats==null)DR.order='smart';if(s.cur==null&&s.tonic!=null)DR.cur=String(s.tonic);}}catch(e){}
 if(!DRILLS[DR.kind])DR.kind='major';
 if(!['smart','fifths','chrom','shuf'].includes(DR.order))DR.order='smart';
 if(typeof DR.stats!=='object'||!DR.stats)DR.stats={};
 if(DR.dir!=='updown')DR.dir='up';
+if(![1,4,8].includes(+DR.plen))DR.plen=1;
 if(![60,72,80,90,100,120].includes(+DR.bpm))DR.bpm=80;
 if(typeof DR.done!=='object'||!DR.done)DR.done={};
 if(typeof DR.quals!=='object'||!DR.quals)DR.quals={};
 if(typeof DR.tonics!=='object'||!DR.tonics)DR.tonics={};
-function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,cur:DR.cur,quals:DR.quals,tonics:DR.tonics,stats:DR.stats,bpm:DR.bpm}));}catch(e){}}
+function drillSave(){try{localStorage.setItem(DKEY,JSON.stringify({kind:DR.kind,order:DR.order,dir:DR.dir,show:DR.show,done:DR.done,cur:DR.cur,quals:DR.quals,tonics:DR.tonics,stats:DR.stats,bpm:DR.bpm,plen:DR.plen}));}catch(e){}}
 const dChord=()=>!!DRILLS[DR.kind].chord;
 const dQuals=()=>drillQuals(DR.kind,DR.quals[DR.kind]);
 const dTonics=()=>drillTonics(DR.kind,DR.tonics[DR.kind]);
@@ -5401,6 +5435,7 @@ const dNotes=it=>it.notes||it.notes0||it.offs.map(o=>dBase(it.tonic)+o);
 function dCur(){
   const it=DR.item,st=DR.st||{};
   if(it.seq)return it.seq[Math.min(st.j||0,it.seq.length-1)];
+  if(it.phrase){const i=Math.min(st.i||0,it.notes.length-1);return {notes:[it.notes[i]],hands:[it.hands[i]]};}
   if(it.time){const b=Math.floor(it.beats[Math.min(st.i||0,it.offs.length-1)]/4);return {notes:it.lhNotes.slice(b*it.per,(b+1)*it.per),bar:b};}
   return it;
 }
@@ -5426,6 +5461,11 @@ function drillSet(k,last){
   if(was!==DR.cur){DR.recent=DR.recent.filter(x=>x!==was).concat(was).slice(-2);}
   DR.t0=performance.now();DR.pslips=0;DR.scored=false;
   DR.item=drillItem(DR.kind,DR.cur,DR.dir);DR.st=drillStart();DR.rearm=false;
+  if(DR.item.read&&DR.plen>1){   /* a phrase starting on the picked note; Start over keeps the same one */
+    const p=DR.phr,keep=DR.keep&&p&&p.kind===DR.kind&&p.key===DR.cur&&p.notes.length===DR.plen&&p.sig===dSig();
+    DR.item=keep?p:Object.assign(readPhrase(DR.kind,list,DR.cur,DR.plen,dRec,Date.now()),{sig:dSig()});DR.phr=DR.item;
+  }
+  DR.keep=false;
   DR.latch.forEach(m=>DR.held.delete(m));DR.latch.clear();
   drillSave();drillRender();
   const it=DR.item,d=DRILLS[DR.kind];
@@ -5439,8 +5479,16 @@ function drillSet(k,last){
     :it.shell?'Listening. Hold the three notes of the '+it.label+' shell together, each in its own place. The root goes in the left hand, '+nameOct(it.names[0],it.notes[0])+'.'
     :it.hide?'Listening. Play the '+it.label.replace(' in ',' chord in ')+'. Any octave, any inversion.'
     :it.chord?'Listening. Hold all '+dNum(it)+' notes of '+it.label+' together. Any octave, any inversion.'
+    :it.phrase?'Listening. Play the notes left to right, each at its own key, without stopping to look down.'
     :it.read?'Listening. Play the note on the staff at its own key: the octave counts.':'Listening. Start on '+it.names[0]+', any octave.');
   if(it.ear)DR.earT=setTimeout(drillHear,350);
+}
+/* the reading drills' staff: one note, or a phrase with the notes played so far in colour and the one being read marked */
+function drillStaff(){
+  const it=DR.item,el=$('dStaff');el.hidden=!it||!it.read;if(el.hidden)return;
+  const st=DR.st||{},i=st.done?it.notes.length:st.i||0,ps=it.parts||[it];
+  const r=readStaff({clef:it.clef,fifths:it.fifths,notes:ps.map((x,j)=>({d:x.d,midi:x.midi,c:j<i?'rh':j===i&&it.phrase?'mel':'ink'}))});
+  el.innerHTML=r.svg;el.firstChild.style.width=Math.round(r.w*2.1)+'px';
 }
 function drillSlots(){
   const it=DR.item,st=DR.st;
@@ -5464,13 +5512,13 @@ function drillSlots(){
 }
 function drillRender(){
   const it=DR.item,d=DRILLS[DR.kind],list=dList(),n=list.filter(dDone).length,q=dQuals();
-  $('dAsk').textContent=it.read?'Play this note at its own key':it.set?'Press the black keys in this scale, in any order':it.seq&&it.exact?'Play these three shells in a row, each at its own keys':it.seq?'Play these chords in order, any octave and any inversion':it.ear?'Listen, then play a chord of the same kind':it.time?'Play this left-hand pattern over I–V–vi–IV, in time':it.shape?'Play this inversion, notes close together':d.variants===ROOTLESS?'Play this rootless voicing in the left hand':it.hide?'Play this chord of the key':it.shell?'Play the shell of this chord: root and one note in the left hand, one note in the right':it.chord?'Play this chord, all '+dNum(it)+' notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
+  $('dAsk').textContent=it.phrase?'Play these notes in order, each at its own key':it.read?'Play this note at its own key':it.set?'Press the black keys in this scale, in any order':it.seq&&it.exact?'Play these three shells in a row, each at its own keys':it.seq?'Play these chords in order, any octave and any inversion':it.ear?'Listen, then play a chord of the same kind':it.time?'Play this left-hand pattern over I–V–vi–IV, in time':it.shape?'Play this inversion, notes close together':d.variants===ROOTLESS?'Play this rootless voicing in the left hand':it.hide?'Play this chord of the key':it.shell?'Play the shell of this chord: root and one note in the left hand, one note in the right':it.chord?'Play this chord, all '+dNum(it)+' notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
   $('dName').textContent=it.ear&&!(DR.st&&DR.st.done)&&!DR.show?'Which chord is this?':it.read&&!(DR.st&&DR.st.done)&&!DR.show?'':it.label;
-  $('dStaff').hidden=!it.read;if(it.read)$('dStaff').innerHTML=smBStaff({type:'note',clef:it.clef,fifths:it.fifths,d:it.d,midi:it.midi});
+  drillStaff();
   const now=Date.now(),lv=k=>drillLevel(dRec(k),now);
   $('dProg').textContent=dSmart()?list.filter(k=>lv(k)==='master').length+' of '+list.length+' mastered':n+' of '+list.length+' clean';
   $('dReset').hidden=dSmart();
-  $('dDirWrap').hidden=!!(d.variants||d.set);$('dQualWrap').hidden=!d.variants;$('dTempoWrap').hidden=!d.time;$('dTempo').value=String(DR.bpm);
+  $('dDirWrap').hidden=!!(d.variants||d.set);$('dPlenWrap').hidden=!d.read;$('dPlen').value=String(DR.plen);$('dQualWrap').hidden=!d.variants;$('dTempoWrap').hidden=!d.time;$('dTempo').value=String(DR.bpm);
   $('dQualText').textContent=d.read?'Notes to drill':d.seq&&!d.exact?'Progressions to drill':d.time?'Patterns to drill':d.degree?'Chords to drill':d.exact&&d.seq?'Hand positions':'Chords to drill';
   $('dTonicWrap').hidden=!d.pickKeys;
   if(d.pickKeys){const tk=dTonics();$('dTonicSum').textContent=tk?tk.map(t=>MAJ_TONIC[t]).join(', '):'All keys';$('dTonics').innerHTML='<button type="button" class="chip tog" data-t="all" aria-pressed="'+!tk+'">All keys</button>'+DRILL_ORDERS.fifths.map(t=>'<button type="button" class="chip tog" data-t="'+t+'" aria-pressed="'+!!(tk&&tk.includes(t))+'">'+esc(MAJ_TONIC[t])+'</button>').join('');}
@@ -5500,10 +5548,17 @@ function drillDone(r){
     DR.scored=true;
     const now=Date.now(),before=dPct(DR.cur),secs=(performance.now()-DR.t0)/1000;
     const pace=drillPace(dList().filter(k=>k!==DR.cur).map(dRec));
-    DR.stats[it.id]=drillLearn(DR.stats[it.id],Math.max(DR.pslips,r.slips||0),secs,pace,now);
+    if(it.phrase){   /* each note is scored by itself, with its own slips and an even share of the time */
+      const ks=[...new Set(it.keys)],avg=()=>Math.round(ks.reduce((a,k)=>a+dPct(k),0)/ks.length),was=avg(),miss=DR.st.miss||{};
+      it.keys.forEach((k,j)=>{const id=dId(k);DR.stats[id]=drillLearn(DR.stats[id],miss[j]||0,secs/it.keys.length,pace,now);});
+      const slipped=it.names.filter((_,j)=>miss[j]);
+      note=(slipped.length?' Slips on '+[...new Set(slipped)].join(', ')+'.':'')+' These notes: mastery '+was+'% → '+avg()+'%.';
+    }else{
+      DR.stats[it.id]=drillLearn(DR.stats[it.id],Math.max(DR.pslips,r.slips||0),secs,pace,now);
+      note=' Mastery '+before+'% → '+dPct(DR.cur)+'%.';
+    }
     if(DR.focus&&DR.focus.keys.includes(DR.cur))DR.focus.fail[DR.cur]=Math.max(DR.pslips,r.slips||0)>0;
     drillSave();
-    note=' Mastery '+before+'% → '+dPct(DR.cur)+'%.';
   }
   if(r.clean){
     DR.done[it.id]=1;drillSave();
@@ -5612,8 +5667,10 @@ function drillNote(midi,on){
     if(!on)return;
     r=drillReadFeed(it,DR.st,midi);if(r.type==='slip')DR.pslips++;
     if(r.type==='ignore')return;
-    const was=r.type==='slip'?nameOct(pcName(r.midi,{flats:it.acc<0||it.fifths<0}),r.midi):'';
-    if(r.type==='slip')drillMsg(r.octave?'Right note, wrong octave: that was '+was+'. This one is '+(r.up?'higher':'lower')+'.':'That was '+was+'. Read it again.','bad');
+    const was=r.type==='slip'?nameOct(pcName(r.midi,{flats:it.acc<0||it.fifths<0}),r.midi):'',which=it.phrase?'note '+(r.i+1)+' of '+it.notes.length:'this one';
+    if(r.type==='slip')drillMsg(r.octave?'Right note, wrong octave: that was '+was+'. '+(it.phrase?'Note '+(r.i+1)+' is ':'This one is ')+(r.up?'higher':'lower')+'.':'That was '+was+'. Read '+which+' again.','bad');
+    else if(r.type==='ok')drillMsg(DR.st.slips?'Keep going. '+slipsText(DR.st.slips)+' so far.':'Good. Keep going.');
+    drillStaff();
   }else if(it.time){
     if(!on)return;
     r=drillTimeFeed(it,DR.st,midi,performance.now(),dBeatMs());if(r.type==='slip')DR.pslips++;
@@ -5701,7 +5758,8 @@ function drillInit(){
   };
   $('dShow').onclick=()=>{DR.show=!DR.show;drillSave();drillRender();};
   $('dHear').onclick=drillHear;
-  $('dAgain').onclick=()=>drillSet(DR.cur);
+  $('dAgain').onclick=()=>{DR.keep=true;drillSet(DR.cur);};
+  $('dPlen').onchange=e=>{DR.plen=+e.target.value;drillSave();drillSet(DR.cur);};
   $('dNext').onclick=()=>drillSet(dPickNext());
   $('dBoardRows').onclick=e=>{const b=e.target.closest('[data-k]');if(b){drillSet(b.dataset.k);window.scrollTo(0,0);}};
   $('dFocusBtn').onclick=()=>{
@@ -6850,6 +6908,29 @@ function smBQuit(){
   if(!SM.B)return;
   SM.B=null;$('smBrush').hidden=true;
   smUi();if(SM.L)smLShow();
+}
+/* notes in a row on one staff, in one bar, after a key signature: a sharp, flat or natural is written only where the
+   key signature or an earlier note on the same line or space would say otherwise. c: {clef, fifths, notes:[{d, midi, c}]}, c a colour */
+function readStaff(c){
+  const g=c.clef==='g',bot=g?30:18,top=20,Y=s=>top+32-(s-bot)*4,f=c.fifths||0,n=Math.abs(f),ns=c.notes;
+  const x0=Math.max(96,52+n*7+30),gap=30,W=Math.max(170,x0+gap*(ns.length-1)+40);
+  let s='';
+  for(let l=0;l<5;l++)s+=L(6,top+l*8,W-6,top+l*8,'sl');
+  s+=clefSvg(c.clef,11,top)+L(6,top,6,top+32,'bl')+L(W-6,top,W-6,top+32,'bl');
+  const order=f>0?[38,35,39,36,33,37,34]:[34,37,33,36,32,35,31];
+  for(let i=0;i<n;i++)s+=TX(40+i*7,Y(order[i]-(g?0:14))+(f>0?4.5:3.5),f>0?'♯':'♭','acc');
+  const now={};
+  ns.forEach((nt,i)=>{
+    const x=x0+i*gap,d=nt.d,l=mod(d,7),letter='CDEFGAB'[l];
+    const sig=f>0&&'FCGDAEB'.slice(0,f).includes(letter)?1:f<0&&'BEADGCF'.slice(0,-f).includes(letter)?-1:0;
+    const alt=nt.midi-(12*(Math.floor(d/7)+1)+SHEET_STEP[l]),was=now[d]!=null?now[d]:sig;
+    for(let k=bot-2;k>=d;k-=2)s+=L(x-8,Y(k),x+8,Y(k),'lg');
+    for(let k=bot+10;k<=d;k+=2)s+=L(x-8,Y(k),x+8,Y(k),'lg');
+    if(alt!==was)s+=TX(x-11,Y(d)+(alt<0?3.5:4.5),{'-2':'𝄫','-1':'♭','0':'♮','1':'♯','2':'𝄪'}[alt],'acc','middle');
+    now[d]=alt;
+    s+='<ellipse class="hd c-'+(nt.c||'ink')+'" cx="'+x+'" cy="'+Y(d)+'" rx="4.6" ry="3.3" transform="rotate(-22 '+x+' '+Y(d)+')"/>';
+  });
+  return {svg:'<svg class="smbstaff" viewBox="0 0 '+W+' 78" role="img" aria-label="'+(ns.length>1?ns.length+' notes':'A note')+' on the '+(g?'treble':'bass')+' staff">'+s+'</svg>',w:W};
 }
 /* one note, or a key signature alone, on a staff of its own */
 function smBStaff(c){

@@ -1449,7 +1449,7 @@ function readSets(clef){
 }
 const READ_HELP=c=>'A note appears on the '+(c==='g'?'treble':'bass')+' staff. Play it at its own key: the letter and the octave both count, so a note on the right letter in the wrong octave is a slip and the page says which way to go. '+
   (c==='g'?'The lines from the bottom are E G B D F, the spaces F A C E. Middle C sits on one ledger line below the staff.':'The lines from the bottom are G B D F A, the spaces A C E G. Middle C sits on one ledger line above the staff.')+
-  ' Pick which notes to drill above: start with lines and spaces, then the ledger lines, sharps and flats, and notes changed by a key signature. Adaptive order brings back the notes you are slowest on or miss. A clean note moves on as soon as you let go; after a slip you play it again. Show the notes gives the name and lights the key.';
+  ' Pick which notes to drill above: start with lines and spaces, then the ledger lines, sharps and flats, and notes changed by a key signature. Notes at a time sets how many are on the staff: one, or a short phrase of four or eight to read left to right, mostly by steps and small leaps, without stopping. Adaptive order brings back the notes you are slowest on or miss, and in a phrase each note is scored by itself. A clean go moves on as soon as you let go; after a slip you play it again. Show the notes gives the names and lights the key to play.';
 const DRILLS={
   major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ},
   blacks:{name:'Black keys in each major scale',noun:'scale',set:true,steps:[0,2,4,5,7,9,11],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t]},
@@ -1634,12 +1634,44 @@ function drillShellFeed(item,st,held,midi){
   if(n===want.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:0};}
   return {type:midi==null?'ignore':'ok',n};
 }
-/* reading: the one key the note on the staff stands for. The right letter in the wrong octave is a slip that says which way to go. */
+/* reading: each note on the staff at its own key, left to right. The right note in the wrong octave is a slip that says which way to go.
+   A wrong key is counted against the note being read and the drill waits for the right one. */
 function drillReadFeed(item,st,midi){
   if(st.done)return {type:'ignore'};
-  if(midi===item.midi){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips};}
-  st.slips++;
-  return {type:'slip',midi,octave:mod(midi,12)===mod(item.midi,12),up:item.midi>midi};
+  const want=item.notes[st.i];
+  if(midi===want){
+    st.i++;
+    if(st.i>=item.notes.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips};}
+    return {type:'ok',i:st.i-1};
+  }
+  st.slips++;st.miss[st.i]=(st.miss[st.i]||0)+1;
+  return {type:'slip',i:st.i,midi,octave:mod(midi,12)===mod(want,12),up:want>midi};
+}
+/* a phrase to read: the note picked for the turn, then notes near it, mostly steps and small leaps, each chosen the way
+   the drill chooses (the weaker a note, the more often), all under the first note's key signature. keys: the notes being drilled.
+   rec(key) gives a note's mastery record. */
+function readPhrase(kind,keys,start,len,rec,now,rand){
+  rand=rand||Math.random;
+  const all=keys.map(k=>drillItem(kind,k,'up')),first=all.find(x=>x.key===start)||all[0],f=first.fifths;
+  /* under a key signature: its own notes and the plain ones it leaves alone, no extra sharps or flats. Without one, a sharp or flat now and then */
+  const inSig=x=>f>0?SHARP_ORDER.slice(0,f).includes(x.names[0][0]):f<0?FLAT_ORDER.slice(0,-f).includes(x.names[0][0]):false;
+  const pool=f?all.filter(x=>x.fifths===f||(!x.fifths&&!x.acc&&!inSig(x))):all.filter(x=>!x.fifths),seq=[first];
+  const often=x=>!f&&x.acc?.3:1;
+  while(seq.length<len){
+    const p=seq[seq.length-1];
+    let c=pool.filter(x=>x.d!==p.d&&Math.abs(x.d-p.d)<=4);
+    if(!c.length)c=pool.filter(x=>x.d!==p.d);
+    if(!c.length)c=pool;
+    const w=drillWeights(c.map(x=>x.key),null,rec,now,null).map((v,i)=>Math.max(v,.05)*often(c[i])*(Math.abs(c[i].d-p.d)<=2?1:.45));
+    let r=rand()*w.reduce((a,b)=>a+b,0),i=0;
+    for(;i<c.length-1;i++){r-=w[i];if(r<0)break;}
+    seq.push(c[i]);
+  }
+  const names=seq.map(x=>x.names[0]);
+  return {id:kind+':phrase:'+seq.map(x=>x.key).join(','),key:first.key,kind,tonic:first.tonic,read:true,phrase:true,clef:first.clef,fifths:f,
+    parts:seq,keys:seq.map(x=>x.key),notes:seq.map(x=>x.midi),names,hands:seq.map(x=>x.hands[0]),offs:seq.map(()=>0),deg:seq.map((_,i)=>i),
+    label:names.join(' '),short:first.short,noun:'phrase',turn:0,fing:null,
+    tip:'Left to right: '+names.join(' ')+'.'+(f?' The key signature of '+READ_SIG_NAME[f]+' makes every '+(f>0?SHARP_ORDER.slice(0,f).split('').join(', ')+' sharp':FLAT_ORDER.slice(0,-f).split('').join(', ')+' flat')+'.':'')+' A sharp, flat or natural lasts to the end of the bar.'};
 }
 /* sets: every wanted note has to be pressed, in any order or all at once. Other black keys are slips; white keys are not part of the question.
    'full' means everything has been found; the page waits a moment before calling it, so a wrong key in the same handful still counts. */
@@ -2896,4 +2928,4 @@ function sheetBrushHeld(card,notes){
   if(!same)return 'no';
   return card.type==='voicing'&&mod(Math.min(...notes),12)!==card.low?'no':'yes';
 }
-module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,READ_HELP,READ_MARKS,READ_SIG,READ_SIG_NAME,READ_STEP,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ACC,SHEET_ALT,SHEET_BQ,SHEET_BRUSH,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SIG_MAJ,SHEET_SIG_MIN,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillReadFeed,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,readMidi,readSets,readTip,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetBrushCards,sheetBrushFor,sheetBrushHeld,sheetDegName,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
+module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,READ_HELP,READ_MARKS,READ_SIG,READ_SIG_NAME,READ_STEP,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ACC,SHEET_ALT,SHEET_BQ,SHEET_BRUSH,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SIG_MAJ,SHEET_SIG_MIN,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillReadFeed,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,readMidi,readPhrase,readSets,readTip,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetBrushCards,sheetBrushFor,sheetBrushHeld,sheetDegName,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
