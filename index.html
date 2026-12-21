@@ -358,6 +358,26 @@ h2.tview{font-size:1.5rem}
 #smLSteps .chip.done{border-color:var(--rh);color:var(--rh)}
 #smLQuiz .btn{min-width:64px;min-height:46px;font:600 1.1rem var(--mono)}
 #smLDots{font-size:1.1rem;letter-spacing:3px;color:var(--rh)}
+.smpage{container-type:inline-size}
+.smpage .smch{display:block;transform:translate(-2px,-100%);font:700 calc(var(--s)*100cqw)/1.1 var(--mono);color:#8a3300;background:rgba(255,255,255,.7);padding:0 .25em;border-radius:3px;white-space:nowrap;z-index:1}
+.smpage .smch small{display:block;font-weight:600;font-size:.82em;color:#3558d6}
+.smpage .smch.key{color:#fff;background:#8a3300}
+.smpage .smhide{background:#fff;z-index:2;animation:smfade .25s ease-out}
+@keyframes smfade{from{opacity:0}to{opacity:1}}
+#smTools .smth{font:700 1.05rem var(--display);cursor:pointer}
+#smTools .smth .small{font-weight:400;font-size:.82rem;margin-left:6px}
+#smToolsBox[open] .smth{margin-bottom:12px}
+.smtgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 18px}
+.smt{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.smt p{margin:0}
+.smt .seg button{white-space:nowrap}
+.smchk{display:flex;gap:7px;align-items:flex-start;font-size:.86rem;color:var(--muted)}
+.smchk input{margin-top:3px;flex:none}
+.smt.wide{grid-column:1/-1}
+#smTrickyList .chip{cursor:pointer}
+#smWait{font-weight:600;color:var(--accent)}
+.smsrc{margin-top:10px;text-align:left}
+.smsrc ul{margin:6px 0 0;padding-left:20px}
 #smDrop{border:1.5px dashed var(--line);border-radius:12px;padding:22px 16px;text-align:center}
 #smDrop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .xctl .seg{flex-wrap:wrap}
@@ -764,6 +784,14 @@ h2.tview{font-size:1.5rem}
       <button class="btn primary" id="smPick" type="button">Choose a PDF</button>
       <input type="file" id="smFile" accept="application/pdf,.pdf" hidden>
       <p class="small" style="margin:10px 0 0">Works with PDFs saved from notation software such as Sibelius, Finale, MuseScore or Dorico, which is how most downloaded sheet music is made. Scans and photos of paper pages are not read yet. The file stays on this device.</p>
+      <details class="small smsrc"><summary>Where to find free sheet music that works here</summary>
+        <ul>
+          <li><b>MuseScore-made PDFs</b> read best: OpenScore (openscore.cc) and the public-domain scores on musescore.com export clean PDFs.</li>
+          <li><b>CPDL</b> (cpdl.org) and <b>Hymnary.org</b>: four-part hymns and choral pieces, great for reading block chords. Pick the editions typeset in Sibelius, Finale or MuseScore.</li>
+          <li><b>IMSLP</b> (imslp.org): the biggest library, but most of it is scans of old printed pages, which this tab cannot read yet. Look for editions marked as typeset.</li>
+          <li><b>Mutopia</b> (mutopiaproject.org) is engraved with LilyPond, whose PDFs this tab cannot read yet.</li>
+        </ul>
+      </details>
     </div>
     <p class="status" id="smStatus" role="status" hidden></p>
   </section>
@@ -773,6 +801,7 @@ h2.tview{font-size:1.5rem}
       <button class="btn" id="smRestart" type="button">From the start</button>
       <label class="xslide" style="flex:1 1 220px">Tempo <input type="range" id="smTempo" min="30" max="220" step="1"><output id="smTempoOut"></output></label>
     </div>
+    <p class="small" id="smWait" role="status" hidden></p>
   </section>
   <section class="panel" id="smOpts" aria-label="Playback options" hidden>
     <div class="row">
@@ -788,7 +817,47 @@ h2.tview{font-size:1.5rem}
       <label class="row small">Bars at a time <select id="smLBars"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
       <label class="row small">Clean runs to move on <select id="smLGoal"><option>2</option><option selected>3</option></select></label>
       <label class="row small" id="smLApartWrap"><input type="checkbox" id="smLApart" checked> Each hand alone first</label>
+      <label class="row small"><input type="checkbox" id="smLLayers"> Start each section from its skeleton</label>
     </div>
+  </section>
+  <section class="panel" id="smTools" aria-label="Practice tools" hidden>
+    <details id="smToolsBox">
+    <summary class="smth">Practice tools <span class="small">simplify · play one hand · other keys · chords · read ahead · tricky bars</span></summary>
+    <div class="smtgrid">
+      <div class="smt">
+        <b>Simplify</b>
+        <div class="seg" id="smXray" role="group" aria-label="How much of the score to play"><button type="button" data-x="all">Full</button><button type="button" data-x="outer">Outline</button><button type="button" data-x="skel">Skeleton</button></div>
+        <label class="row small">Left hand <select id="smLh"><option value="all">As written</option><option value="low">Lowest notes only</option><option value="root">Chord roots</option><option value="shell">Shell voicings</option><option value="rootless">Rootless voicings</option></select></label>
+        <p class="small">Skeleton is the tune over the bass line; Outline adds the outer notes of each hand. Shell and rootless swap the written left hand for jazz voicings of the chords.</p>
+      </div>
+      <div class="smt" id="smMineWrap">
+        <b>You play</b>
+        <div class="seg" id="smMine" role="group" aria-label="The part you play"></div>
+        <label class="smchk"><input type="checkbox" id="smWaitBox"> Wait for me</label>
+        <p class="small">The app plays the rest. With Wait for me it holds at each of your notes until you play them, so you set the pace.</p>
+      </div>
+      <div class="smt">
+        <b>Key</b>
+        <div class="row"><button class="btn" id="smKeyDown" type="button" aria-label="Down a half step">−</button><select id="smKey" aria-label="Key to play in"></select><button class="btn" id="smKeyUp" type="button" aria-label="Up a half step">+</button></div>
+        <label class="smchk"><input type="checkbox" id="smRoll"> Each time it ends, go on to the next key round the circle</label>
+      </div>
+      <div class="smt">
+        <b>Chords on the page</b>
+        <select id="smChords"><option value="off">Off</option><option value="sym">Chord symbols</option><option value="rn">Roman numerals</option><option value="both">Both</option></select>
+        <p class="small">Worked out from the notes, so take them as a strong guess. V/x is a secondary dominant; a key name marks a modulation.</p>
+      </div>
+      <div class="smt">
+        <b>Read ahead</b>
+        <select id="smAhead"><option value="0">Off</option><option value="1">Hide the bar being played</option><option value="2">Hide that bar and the next</option></select>
+        <p class="small">While it plays, the bar you are on is covered, so your eyes have to stay ahead of your hands.</p>
+      </div>
+      <div class="smt wide" id="smTrickyWrap">
+        <b>Tricky bars</b>
+        <div class="row"><button class="btn primary" id="smTrickyBtn" type="button">Drill the tricky bars</button><span class="small">Two bars at a time, hardest first. The ones that take longest come round first next time.</span></div>
+        <div class="row" id="smTrickyList"></div>
+      </div>
+    </div>
+    </details>
   </section>
   <section class="panel" id="smTeach" aria-label="Lesson" hidden>
     <div class="row spread">
@@ -3210,6 +3279,8 @@ function sheetPage(pg,pi,score,carry){
       const mt=meterAt.filter(t=>t.x>=x1-sp&&t.x<x2);if(mt.length)carry.meter=mt[mt.length-1].len;
       if(!ev.length){if(L.start)carry.pendingStart=true;continue;}
       const m={page:pi,x1,x2,y1:sys.top-2*sp,y2:sys.bot+2*sp,sp,notes:[],cols:[],holds:[],len:0,meter:carry.meter};
+      /* the key signature in force, as sharps (+) or flats (-), for the harmony tools */
+      m.fifths=Object.values(keyOf(0,(x1+x2)/2)).reduce((a,v)=>a+v,0);
       if(L.start||carry.pendingStart)m.startRepeat=true;carry.pendingStart=false;
       if(R.end)m.endRepeat=true;
       if(R.start)carry.pendingStart=true;
@@ -3368,13 +3439,18 @@ function sheetNoteName(n){
   return 'CDEFGAB'[l]+({'-2':'𝄫','-1':'♭','1':'♯','2':'𝄪'}[alt]||'');
 }
 /* the steps of a lesson: the piece in sections of a few bars, each hand alone and then together */
-function sheetLessonSteps(score,bars,apart){
+function sheetLessonSteps(score,bars,apart,opt){
+  /* opt.cells limits the lesson to chosen stretches; opt.layers starts each one from its skeleton (tune and bass),
+     then its outline (outer notes of each hand), before the full notes */
+  opt=opt||{};
   const steps=[],n=score.measures.length,two=score.staves===2&&apart;
-  for(let from=0;from<n;from+=bars){
-    const count=Math.min(bars,n-from),has=s=>score.measures.slice(from,from+count).some(m=>m.notes.some(q=>q.staff===s&&!q.tied));
+  const cells=opt.cells||Array.from({length:Math.ceil(n/bars)},(_,i)=>({from:i*bars,count:Math.min(bars,n-i*bars)}));
+  cells.forEach(c=>{
+    const from=c.from,count=c.count,has=s=>score.measures.slice(from,from+count).some(m=>m.notes.some(q=>q.staff===s&&!q.tied));
+    if(opt.layers)['skel','outline'].forEach(layer=>steps.push({from,count,hand:'both',layer}));
     if(two&&has(0)&&has(1))['right','left','both'].forEach(hand=>steps.push({from,count,hand}));
     else steps.push({from,count,hand:'both'});
-  }
+  });
   return steps;
 }
 /* reading check: a few of the section's notes to name. The wrong answers are the slips a reader really makes:
@@ -3407,7 +3483,187 @@ function sheetJudge(expected,played,win){
   /* one slip is forgiven for every sixteen notes, so a long two-handed section does not demand perfection */
   return {total:expected.length,hits,missed,wrong,clean:expected.length>0&&errors<=Math.floor(expected.length/16),offset:hits?-early/hits:0};
 }
-if(typeof module!=='undefined')module.exports={sheetNoteName,sheetLessonSteps,sheetQuiz,sheetJudge,sheetExtract,sheetRead,sheetOrder,sheetTimeline,sheetSym,KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillTonics,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+/* ---------- sheet music practice tools: harmony, simpler arrangements, other keys, tricky bars ---------- */
+const SHEET_CHORDS={maj:[0,4,7],min:[0,3,7],dim:[0,3,6],aug:[0,4,8],sus4:[0,5,7],maj7:[0,4,7,11],min7:[0,3,7,10],dom7:[0,4,7,10],hdim:[0,3,6,10],dim7:[0,3,6,9]};
+const SHEET_SYM={maj:'',min:'m',dim:'°',aug:'+',sus4:'sus4',maj7:'maj7',min7:'m7',dom7:'7',hdim:'ø7',dim7:'°7'};
+const SHEET_RN_SUF={maj:'',min:'',dim:'°',aug:'+',sus4:'sus4',maj7:'maj7',min7:'7',dom7:'7',hdim:'ø7',dim7:'°7'};
+const SHEET_SCALE={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10,11]};
+/* how strongly a set of sounding pitch classes (with weights) and a bass note suggest one chord */
+function sheetFit(h,bass,root,q){
+  const tones=SHEET_CHORDS[q].map(o=>mod(root+o,12)),tot=h.reduce((a,b)=>a+b,0)||1;
+  let inW=0;tones.forEach(t=>{inW+=h[t];});
+  /* every tone of the chord should actually sound; a seventh chord needs its seventh */
+  const missing=tones.filter(t=>h[t]<.05*tot).length;
+  return (inW-.8*(tot-inW))/tot-.22*missing-(tones.length===4?.06:0)+(bass===root?.16:0)+(q==='sus4'?-.3:q==='aug'?-.15:0);
+}
+function sheetBestChord(h,bass,key){
+  let best=null;
+  for(let r=0;r<12;r++)for(const q in SHEET_CHORDS){
+    let s=sheetFit(h,bass,r,q);
+    /* a small pull towards chords that belong to the key */
+    if(key){const sc=SHEET_SCALE[key.mode];if(SHEET_CHORDS[q].every(o=>sc.includes(mod(r+o-key.tonic,12))))s+=.05;}
+    if(!best||s>best.s)best={root:r,q,s};
+  }
+  return best;
+}
+/* the key a key signature means, major or minor depending on which the notes lean to */
+function sheetKey(fifths,h){
+  const maj=mod(7*fifths,12),min=mod(maj+9,12);
+  const rot=t=>h.map((_,i)=>h[mod(i+t,12)]);
+  const flats=fifths<0;
+  const k=corr(rot(min),KS_MIN)>corr(rot(maj),KS_MAJ)+.05?makeKey(min,'minor'):makeKey(maj,'major');
+  k.flats=flats||(fifths===0&&k.flats);
+  return k;
+}
+/* a chord's Roman numeral in a key, with secondary dominants written V/x */
+function sheetRoman(root,q,key){
+  const deg=mod(root-key.tonic,12),sc=SHEET_SCALE[key.mode];
+  const diatonic=SHEET_CHORDS[q].every(o=>sc.includes(mod(root+o-key.tonic,12)));
+  const low=['min','dim','min7','hdim','dim7'].includes(q);
+  const num=(r,lc)=>{const n=r.replace(/[IV]+/,m=>lc?m.toLowerCase():m);return n;};
+  const target=mod(deg+5,12);
+  const isDom=q==='dom7'||(q==='maj'&&!diatonic);
+  if(!diatonic&&isDom&&target!==0&&sc.includes(target)&&deg!==7){
+    const tq=key.mode==='major'?{2:'min',4:'min',5:'maj',7:'maj',9:'min'}[target]:{3:'maj',5:'min',7:'maj',8:'maj',10:'maj'}[target];
+    if(tq)return 'V'+(q==='dom7'?'7':'')+'/'+num(RN[target],tq==='min');
+  }
+  if(!diatonic&&(q==='dim7'||q==='dim')&&target!==0){const t2=mod(deg+1,12);if(sc.includes(t2)&&t2!==0){const tq=key.mode==='major'?{2:'min',4:'min',5:'maj',7:'maj',9:'min'}[t2]:{3:'maj',5:'min',7:'maj',8:'maj'}[t2];if(tq)return 'vii'+SHEET_RN_SUF[q]+'/'+num(RN[t2],tq==='min');}}
+  return num(RN[deg],low)+SHEET_RN_SUF[q];
+}
+/* Harmony of each measure: one chord for the bar, or one per half when the notes clearly change halfway.
+   The key follows the key signature; a stretch of four bars or more that leans clearly to another key is marked
+   as a modulation. Returns {key, keys:[per measure], chords:[{m,t,len,root,q,sym,rn}]}. Shift transposes everything. */
+function sheetHarmony(score,shift){
+  shift=shift||0;
+  const M=score.measures,hist=(m,a,b)=>{
+    const h=new Array(12).fill(0);let bass=null,bt=1e9;
+    m.notes.forEach(n=>{
+      const s=Math.max(a,n.t),e=Math.min(b,n.t+n.dur,m.len||n.t+n.dur);if(e<=s+1e-6)return;
+      h[mod(n.midi+shift,12)]+=(e-s)*(n.staff===score.staves-1&&score.staves>1?1.15:1);
+      /* the bass is the lowest note sounding at the start of the stretch, or the first low note after it */
+      if(!bass||n.midi<bass.midi&&n.t<=bt+1e-6||n.t<bt-1e-6&&n.midi<=bass.midi+5){bass=n;bt=Math.max(a,n.t);}
+    });
+    return {h,bass:bass?mod(bass.midi+shift,12):null};
+  };
+  const all=new Array(12).fill(0);M.forEach(m=>{const r=hist(m,0,m.len||99);r.h.forEach((v,i)=>{all[i]+=v;});});
+  const plain=all.map((_,i)=>all[mod(i+shift,12)]),sigKey={};const keyFor=f=>sigKey[f]||(sigKey[f]=sheetKey(f,plain));
+  const keys=M.map(m=>{const k=keyFor(m.fifths||0);return makeShift(k,shift);});
+  /* modulations: a four bar window that fits another key much better than the signature's */
+  const win=M.map((m,i)=>{
+    const h=new Array(12).fill(0);for(let j=Math.max(0,i-1);j<=Math.min(M.length-1,i+2);j++)hist(M[j],0,M[j].len||99).h.forEach((v,k)=>{h[k]+=v;});
+    let best=null;for(let t=0;t<12;t++)for(const mode of ['major','minor']){const p=mode==='major'?KS_MAJ:KS_MIN,s=corr(h.map((_,k)=>h[mod(k+t,12)]),p);if(!best||s>best.s)best={t,mode,s};}
+    const own=keys[i],os=corr(h.map((_,k)=>h[mod(k+own.tonic,12)]),own.mode==='major'?KS_MAJ:KS_MIN);
+    return best.s-os>.12&&!(best.t===own.tonic&&best.mode===own.mode)?best:null;
+  });
+  for(let i=0;i<M.length;){
+    const w=win[i];if(!w){i++;continue;}
+    let j=i;while(j+1<M.length&&win[j+1]&&win[j+1].t===w.t&&win[j+1].mode===w.mode)j++;
+    if(j-i+1>=4){const k=makeKey(w.t,w.mode);for(let q=i;q<=j;q++)keys[q]=k;}
+    i=j+1;
+  }
+  const chords=[];
+  M.forEach((m,i)=>{
+    const len=m.len||0,key=keys[i];if(!len||!m.notes.length)return;
+    const whole=hist(m,0,len),wb=sheetBestChord(whole.h,whole.bass,key);
+    let segs=[{t:0,len,b:wb}];
+    if(len>=2&&len%1===0){
+      const half=Math.ceil(len/2),A=hist(m,0,half),B=hist(m,half,len);
+      const ab=sheetBestChord(A.h,A.bass,key),bb=sheetBestChord(B.h,B.bass,key);
+      if((ab.root!==bb.root||ab.q!==bb.q)&&(ab.s+bb.s)/2>wb.s+.18&&A.h.some(v=>v)&&B.h.some(v=>v))segs=[{t:0,len:half,b:ab},{t:half,len:len-half,b:bb}];
+    }
+    segs.forEach(sg=>{
+      if(sg.b.s<.05)return;
+      const r=sg.b.root,q=sg.b.q;
+      chords.push({m:i,t:sg.t,len:sg.len,root:r,q,sym:spellRoot(r,key)+SHEET_SYM[q],rn:sheetRoman(r,q,key),key:key.label});
+    });
+  });
+  return {key:keys[0],keys,chords};
+}
+function makeShift(k,shift){if(!shift)return k;const n=makeKey(mod(k.tonic+shift,12),k.mode);return n;}
+/* the shell or rootless voicing for a chord, for the left hand */
+function sheetLhVoicing(ch,kind,prev){
+  if(kind==='root')return [40+mod(ch.root-40,12)];
+  const dom=ch.q==='dom7'||/^V/.test(ch.rn);
+  if(kind==='rootless'&&!['dim','hdim','dim7'].includes(ch.q)){
+    const fam=dom?'d9':['min','min7'].includes(ch.q)?'m9':'M9';
+    const a=rootlessVoicing(ch.root,ROOTLESS[fam+'a']).notes,b=rootlessVoicing(ch.root,ROOTLESS[fam+'b']).notes;
+    if(!prev)return a;
+    const move=v=>v.reduce((s,n,i)=>s+Math.abs(n-(prev[i]!=null?prev[i]:prev[prev.length-1])),0);
+    return move(a)<=move(b)?a:b;
+  }
+  const sh=dom?SHELLS.dom7:ch.q==='dim7'?SHELLS.m6:['min','min7','dim','hdim'].includes(ch.q)?SHELLS.min7:SHELLS.maj7;
+  return shellVoicing(ch.root,sh).parts.filter(p=>p.hand==='lh').map(p=>p.midi);
+}
+/* A practice arrangement of a timeline: o.rh is 'all', 'top' (the melody only) or 'outer' (top and bottom notes);
+   o.lh is 'all', 'low' (the lowest notes only), 'outer', or 'root', 'shell', 'rootless' to swap the written left
+   hand for chord voicings from the harmony. o.shift transposes by half steps. Page positions are kept. */
+function sheetArrange(tl,score,o,harm){
+  o=o||{};const shift=o.shift||0,two=score.staves>=2,LH=score.staves-1;
+  const notes=tl.notes,sounding=(n,st)=>notes.filter(q=>q!==n&&q.staff===st&&q.t<=n.t+1e-6&&q.t+q.dur>n.t+1e-6);
+  const keep=(n,mode)=>{
+    if(mode==='all'||!mode)return true;
+    const others=sounding(n,n.staff);
+    const top=!others.some(q=>q.midi>n.midi),bot=!others.some(q=>q.midi<n.midi);
+    return mode==='top'?top:mode==='low'?bot:top||bot;
+  };
+  const gen=['root','shell','rootless'].includes(o.lh)&&two&&harm;
+  let out=notes.filter(n=>{
+    if(!two||n.staff!==LH)return keep(n,o.rh);
+    if(gen)return false;
+    return keep(n,o.lh);
+  }).map(n=>Object.assign({},n,{midi:n.midi+shift}));
+  if(gen){
+    let prev=null;
+    tl.marks.forEach(mk=>{
+      harm.chords.filter(c=>c.m===mk.m).forEach(c=>{
+        const ch=Object.assign({},c,{root:mod(c.root+shift,12)}),v=sheetLhVoicing(ch,o.lh,prev);prev=v;
+        const t=mk.t+c.t,dur=Math.min(c.len,mk.t+mk.len-t),src=notes.find(n=>n.m===mk.m&&n.staff===LH&&n.t>=t-1e-6)||notes.find(n=>n.m===mk.m);
+        v.forEach(midi=>out.push({t,dur,midi,staff:LH,m:mk.m,page:score.measures[mk.m].page,x:src?src.x:score.measures[mk.m].x1,y:src?src.y:score.measures[mk.m].y2,gen:true}));
+      });
+    });
+  }
+  out.sort((a,b)=>a.t-b.t||a.midi-b.midi);
+  return Object.assign({},tl,{notes:out});
+}
+/* How hard each measure is to play, and why: fast notes, big leaps, wide chords, syncopation, accidentals.
+   Returns per-measure {score, why:[...]} and the hardest two-bar cells to drill, hardest first. */
+function sheetTricky(score){
+  const M=score.measures;let prevTop={};
+  const per=M.map((m,i)=>{
+    const ns=m.notes.filter(n=>!n.tied),len=m.len||1,why=[];
+    const sc=SHEET_SCALE.major.map(o=>mod(7*(m.fifths||0)+o,12));
+    let s=0;
+    const onsets={};ns.forEach(n=>{(onsets[n.staff+'_'+n.t]=onsets[n.staff+'_'+n.t]||[]).push(n);});
+    const dens=Object.keys(onsets).length/len;
+    if(dens>2.5){s+=dens-2.5;why.push('busy');}
+    const shortest=Math.min(9,...ns.map(n=>n.dur));
+    if(shortest<=.25){s+=1.2;why.push('fast notes');}
+    let leap=0;
+    for(let st=0;st<score.staves;st++){
+      const groups=Object.keys(onsets).filter(k=>+k.split('_')[0]===st).map(k=>onsets[k]).sort((a,b)=>a[0].t-b[0].t);
+      groups.forEach(g=>{
+        const ref=st===0?Math.max(...g.map(n=>n.midi)):Math.min(...g.map(n=>n.midi));
+        if(prevTop[st]!=null)leap=Math.max(leap,Math.abs(ref-prevTop[st]));
+        prevTop[st]=ref;
+        const span=Math.max(...g.map(n=>n.midi))-Math.min(...g.map(n=>n.midi));
+        if(span>12&&!why.includes('wide chords')){s+=(span-12)/3;why.push('wide chords');}
+      });
+    }
+    if(leap>9){s+=(leap-9)/4;why.push('big leaps');}
+    const sync=ns.filter(n=>{const f=n.t%1;return f>1e-6&&n.dur>1-f+1e-6;}).length;
+    if(sync){s+=Math.min(2,sync*.6);why.push('syncopation');}
+    const acc=ns.filter(n=>!sc.includes(mod(n.midi,12))).length;
+    if(acc>=2){s+=Math.min(1.5,acc*.25);why.push('accidentals');}
+    return {score:Math.round(s*100)/100,why};
+  });
+  const cells=[],used=new Set();
+  M.map((m,i)=>({from:i,count:Math.min(2,M.length-i),score:per[i].score+(per[i+1]?per[i+1].score:0)}))
+    .filter(c=>c.score>.5).sort((a,b)=>b.score-a.score||a.from-b.from)
+    .forEach(c=>{if(cells.length>=8||used.has(c.from)||used.has(c.from+c.count-1))return;for(let k=0;k<c.count;k++)used.add(c.from+k);
+      cells.push(Object.assign(c,{why:[...new Set([].concat(per[c.from].why,per[c.from+1]&&c.count>1?per[c.from+1].why:[]))]}));});
+  return {per,cells};
+}
+if(typeof module!=='undefined')module.exports={sheetHarmony,sheetArrange,sheetTricky,sheetRoman,sheetKey,sheetLhVoicing,sheetNoteName,sheetLessonSteps,sheetQuiz,sheetJudge,sheetExtract,sheetRead,sheetOrder,sheetTimeline,sheetSym,KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillTonics,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3652,7 +3908,7 @@ function dropDemo(){S.demo=false;if(S.song){S.song=null;songUi();}if(S.demoKey){
 /* note capture */
 function noteOn(midi,vel,src){
   if(XP.open){xNoteOn(midi,vel||.7);return;}   /* explore plays its own sound and never records */
-  if(SM.open){smOwn(midi,true);tone(midi,0,1.4,vel||.6);smLNote(midi);return;}   /* play along with the sheet; nothing is recorded */
+  if(SM.open){smOwn(midi,true);tone(midi,0,1.4,vel||.6);smLNote(midi);smGateKey(midi);return;}   /* play along with the sheet; nothing is recorded */
   if(DR.open){lightKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);drillNote(midi,true);return;}   /* drills listen, they never record */
   if(TM.open&&!TM.rec){lightKey(midi,true);teachKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);return;}   /* teaching mode only records while its Record button is on */
   if(S.demo){S.notes=[];dropDemo();S.pins={};}
@@ -5812,7 +6068,7 @@ function exploreInit(){
 
 /* ---------- sheet music: open a PDF, read its notation, play it with the page following along ---------- */
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/';
-const SM={open:false,score:null,tl:null,doc:null,bpm:80,follow:true,mute:{},playing:false,b0:0,a0:0,ni:0,bus:null,timer:null,raf:0,own:new Set(),lit:'',mark:-1,row:''};
+const SM={open:false,score:null,tl:null,doc:null,bpm:80,follow:true,mute:{},harm:null,gate:null,opt:smOptLoad(),playing:false,b0:0,a0:0,ni:0,bus:null,timer:null,raf:0,own:new Set(),lit:'',mark:-1,row:''};
 let smLib=null;
 async function smPdfjs(){
   if(!smLib){const lib=await import(PDFJS+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs';smLib=lib;}
@@ -5820,7 +6076,7 @@ async function smPdfjs(){
 }
 function smStatus(t,warn){const el=$('smStatus');el.hidden=!t;el.textContent=t||'';el.classList.toggle('warn',!!warn);}
 async function smLoad(data,name,keep){
-  smLQuit();smStop();SM.score=null;SM.tl=null;$('smBar').hidden=true;$('smOpts').hidden=true;$('smKb').hidden=true;$('smPages').innerHTML='';
+  smLQuit();smStop();SM.score=null;SM.tl=null;$('smBar').hidden=true;$('smOpts').hidden=true;$('smTools').hidden=true;$('smKb').hidden=true;$('smPages').innerHTML='';
   smStatus('Reading '+name+'…');
   let lib,doc;
   try{lib=await smPdfjs();}catch(e){smStatus('The PDF reader could not be downloaded. Check the connection and try again.',true);return;}
@@ -5841,10 +6097,10 @@ async function smLoad(data,name,keep){
     return;
   }
   SM.doc=doc;SM.score=score;SM.name=score.title||name.replace(/\.pdf$/i,'');
-  SM.bpm=score.bpm||80;SM.mute={};SM.b0=0;
-  SM.tl=sheetTimeline(score,SM.follow);
+  SM.bpm=score.bpm||80;SM.mute={};SM.b0=0;SM.harm=null;SM.opt.shift=0;SM.opt.mine={};
+  smRetime();
   await smBuild(raw);
-  smKbBuild();smUi();smFrame(true);
+  smKbBuild();smUi();smChordsDraw();smFrame(true);
   smStatus(SM.name+': '+score.measures.length+' measures, '+score.found+' notes.'+(score.odd?' '+score.odd+(score.odd===1?' measure does':' measures do')+' not add up to the time signature and may play unevenly. '+(score.odd===1?'It is':'They are')+' outlined on the page.':''),!!score.odd);
   if(keep)smKeep(data,name);
 }
@@ -5889,9 +6145,16 @@ function smUi(){
   const names=sc.staves===2?['Right hand','Left hand']:Array.from({length:sc.staves},(_,i)=>'Staff '+(i+1));
   $('smHands').hidden=sc.staves<2;
   $('smHands').innerHTML=names.map((n,i)=>'<button type="button" data-staff="'+i+'" aria-pressed="'+(!SM.mute[i])+'">'+n+'</button>').join('');
+  smToolsUi(names);
 }
-function smBeat(){return SM.playing&&ac?Math.max(SM.b0,SM.b0+(ac.currentTime-SM.a0)*SM.bpm/60):SM.b0;}
+function smBeat(){
+  if(!SM.playing||!ac)return SM.b0;
+  const b=Math.max(SM.b0,SM.b0+(ac.currentTime-SM.a0)*SM.bpm/60);
+  /* waiting for the player: the music never runs past their next note */
+  return SM.gate?Math.min(b,SM.gate.t):b;
+}
 function smQuiet(){
+  SM.gate=null;smWaitShow();
   clearInterval(SM.timer);SM.timer=null;cancelAnimationFrame(SM.raf);SM.raf=0;
   if(SM.bus&&ac){const b=SM.bus;try{b.gain.setTargetAtTime(0,ac.currentTime,.015);setTimeout(()=>{try{b.disconnect();}catch(e){}},200);}catch(e){}}
   SM.bus=null;
@@ -5911,16 +6174,24 @@ function smPlay(){
   SM.a0=a.currentTime+.1;SM.playing=true;
   SM.ni=SM.tl.notes.findIndex(n=>n.t>=SM.b0-1e-6);if(SM.ni<0)SM.ni=SM.tl.notes.length;
   SM.ck=Math.ceil(SM.b0-1e-6);
+  SM.gate=null;if(smWaits())smGateNext(SM.b0);
   SM.timer=setInterval(smPump,40);smPump();
-  SM.raf=requestAnimationFrame(smTick);smUi();
+  SM.mark=-1;SM.raf=requestAnimationFrame(smTick);smUi();
 }
 /* notes are handed to the audio clock a little ahead of time, so a busy page never makes the playing stumble */
 function smPump(){
   if(!SM.playing||!ac)return;
-  const spb=60/SM.bpm,ahead=smBeat()+.35/spb,N=SM.tl.notes;
+  const spb=60/SM.bpm,N=SM.tl.notes;
+  let ahead=smBeat()+.35/spb;
+  if(SM.gate){
+    const g=SM.gate;
+    if(!g.hold&&smBeat()>=g.t-1e-9){g.hold=true;SM.b0=g.t;smWaitShow();}
+    /* the other parts come in with the player's note, not before it */
+    ahead=Math.min(ahead,g.t-1e-6);
+  }
   while(SM.ni<N.length&&N[SM.ni].t<ahead){
     const n=N[SM.ni++];
-    if(SM.mute[n.staff]||SM.silent)continue;
+    if(SM.mute[n.staff]||SM.silent||smMine(n.staff))continue;
     const when=SM.a0+(n.t-SM.b0)*spb-ac.currentTime;
     toneNow(ac,n.midi,Math.max(0,when),Math.max(.14,n.dur*spb*.98),n.staff?.5:.62,SM.bus);
   }
@@ -5930,7 +6201,11 @@ function smPump(){
     const mk=SM.tl.marks.filter(k=>k.t<=SM.ck+1e-6).pop();
     mtClick(ac,Math.max(ac.currentTime,SM.a0+(SM.ck-SM.b0)*spb),SM.ck<0?SM.ck===Math.ceil(SM.b0-1e-6):!!mk&&Math.abs(mk.t-SM.ck)<1e-6);
   }
-  if(smBeat()>=SM.tl.total+(SM.silent?.6:.25)/spb)smStop();
+  if(!SM.gate&&smBeat()>=SM.tl.total+(SM.silent?.6:.25)/spb){
+    smStop();
+    /* round the circle: the next key up a fourth, and straight on */
+    if(!SM.L&&SM.opt.roll){smShift(((SM.opt.shift+5+6)%12+12)%12-6);smPlay();}
+  }
 }
 function smTick(){if(!SM.playing)return;smFrame(false);SM.raf=requestAnimationFrame(smTick);}
 function smFrame(force){
@@ -5943,6 +6218,7 @@ function smFrame(force){
     SM.mark=k;
     document.querySelectorAll('.smpage .smm,.smpage .smc').forEach(el=>{el.hidden=el.parentNode!==wrap;});
     smPlace(wrap.querySelector('.smm'),m,pg);
+    smHideDraw(k);
     const row=m.page+':'+Math.round(m.y1);
     if(SM.playing&&row!==SM.row){
       const r=wrap.getBoundingClientRect(),y=r.top+r.height*(m.y1+m.y2)/2/pg.h;
@@ -5966,10 +6242,12 @@ function smFrame(force){
     document.querySelectorAll('.smpage .smn').forEach(el=>el.remove());
     document.querySelectorAll('#smKb rect').forEach(el=>{el.setAttribute('class',el.classList.contains('b')?'b':'w');});
     on.forEach(n=>{
+      const kk=document.querySelector('#smKb rect[data-m="'+n.midi+'"]');if(kk)kk.classList.add('s'+Math.min(2,n.staff));
+      /* voicings made up by the app, and notes moved to another key, are only shown on the keyboard */
+      if(n.gen||SM.opt.shift)return;
       const p=sc.pages[n.page],w=$('smPages').children[n.page],d=document.createElement('i'),size=1.5*sc.measures[n.m].sp;
       d.className='smn s'+Math.min(2,n.staff);d.style.left=(100*n.x/p.w)+'%';d.style.top=(100*n.y/p.h)+'%';
       d.style.width=(100*size/p.w)+'%';d.style.height=(100*size/p.h)+'%';w.appendChild(d);
-      const kk=document.querySelector('#smKb rect[data-m="'+n.midi+'"]');if(kk)kk.classList.add('s'+Math.min(2,n.staff));
     });
     SM.own.forEach(mi=>{const kk=document.querySelector('#smKb rect[data-m="'+mi+'"]');if(kk)kk.classList.add('me');});
   }
@@ -5992,21 +6270,163 @@ function smTap(e){
   if(mk)smSeek(mk.t);
 }
 
+/* ---------- sheet music practice tools ----------
+   Simpler versions of the score, playing one part against the rest, other keys, the harmony written over the bars,
+   covering the bar being played, and drilling the hardest bars. Settings are kept in this browser. */
+function smOptLoad(){
+  const d={rh:'all',lh:'all',x:'all',shift:0,chords:'off',ahead:0,mine:{},wait:false,roll:false};
+  try{const o=JSON.parse(localStorage.getItem('chordVoicer.sheetTools')||'{}');['x','lh','chords','ahead','wait','roll'].forEach(k=>{if(k in o)d[k]=o[k];});}catch(e){}
+  return d;
+}
+function smOptSave(){try{const o=SM.opt;localStorage.setItem('chordVoicer.sheetTools',JSON.stringify({x:o.x,lh:o.lh,chords:o.chords,ahead:o.ahead,wait:o.wait,roll:o.roll}));}catch(e){}}
+function smHarm(){if(!SM.harm||SM.harm.shift!==SM.opt.shift){SM.harm=sheetHarmony(SM.score,SM.opt.shift);SM.harm.shift=SM.opt.shift;}return SM.harm;}
+/* a lesson step can ask for the skeleton or the outline whatever the panel says */
+function smArr(tl,layer){
+  const x=layer||SM.opt.x,o={shift:SM.opt.shift,rh:x==='skel'?'top':x==='outer'?'outer':'all',lh:SM.opt.lh};
+  if(o.lh==='all')o.lh=x==='skel'?'low':x==='outer'?'outer':'all';
+  return sheetArrange(tl,SM.score,o,['root','shell','rootless'].includes(o.lh)?smHarm():null);
+}
+function smRetime(){if(SM.score)SM.tl=smArr(sheetTimeline(SM.score,SM.follow));}
+/* after any change to what is played: rebuild, keep the place, and restart a lesson section */
+function smRearrange(){
+  if(!SM.score)return;
+  if(SM.L){SM.onEnd=null;smStop();smLSection();smChordsDraw();return;}
+  const was=SM.playing,beat=smBeat();
+  if(was){SM.playing=false;smQuiet();}
+  smRetime();smKbBuild();SM.b0=Math.min(beat,SM.tl.total);
+  if(was)smPlay();else{smUi();smFrame(true);}
+  smChordsDraw();
+}
+function smShift(v){SM.opt.shift=Math.max(-6,Math.min(5,v));smRearrange();smToolsUi();}
+function smMine(st){return !SM.L&&!!SM.opt.mine[st];}
+function smWaits(){return !SM.L&&SM.opt.wait&&Object.keys(SM.opt.mine).some(k=>SM.opt.mine[k]);}
+/* Wait for me: the next group of the player's notes that start together, and the keys they need */
+function smGateNext(from){
+  const N=SM.tl.notes,first=N.find(n=>smMine(n.staff)&&n.t>=from-1e-6);
+  SM.gate=first?{t:first.t,need:N.filter(n=>smMine(n.staff)&&Math.abs(n.t-first.t)<1e-6).map(n=>n.midi),got:new Set(),hold:false}:null;
+  smWaitShow();
+}
+function smGateKey(midi){
+  const g=SM.gate;if(!g||!SM.playing||!ac)return;
+  g.got.add(midi);
+  if(!g.need.every(m=>g.got.has(m)))return;
+  /* all there: if the music was holding, it carries on from this moment */
+  if(g.hold){SM.b0=g.t;SM.a0=ac.currentTime;}
+  smGateNext(g.t+1e-3);smPump();
+}
+function smWaitShow(){
+  const el=$('smWait');if(!el)return;
+  const g=SM.gate,on=!!(g&&g.hold);
+  el.hidden=!on;
+  if(on){const key=makeKey(0,'major');key.flats=smHarm().key.flats;el.textContent='Waiting for you: '+g.need.filter(m=>!g.got.has(m)).map(m=>noteName(m,key)).join(' ');}
+}
+/* chord symbols or Roman numerals over the bars, and the key where it starts or changes */
+function smChordsDraw(){
+  document.querySelectorAll('.smpage .smch').forEach(el=>el.remove());
+  const mode=SM.opt.chords,sc=SM.score;if(!sc||mode==='off')return;
+  const H=smHarm();let lastKey='';
+  const put=(m,x,html,cls)=>{
+    const w=$('smPages').children[m.page],pg=sc.pages[m.page];if(!w)return;
+    const el=document.createElement('i');el.className='smch'+(cls?' '+cls:'');
+    el.style.left=(100*x/pg.w)+'%';el.style.top=(100*(m.y1+.6*m.sp)/pg.h)+'%';el.style.setProperty('--s',(2.1*m.sp/pg.w).toFixed(5));
+    el.innerHTML=html;w.appendChild(el);
+  };
+  sc.measures.forEach((m,i)=>{
+    const k=H.keys[i];
+    if(mode!=='sym'&&k&&k.label!==lastKey){put(m,m.x1-3.5*m.sp,esc(k.label.replace(' major','').replace(' minor','m'))+':','key');}
+    if(k)lastKey=k.label;
+  });
+  H.chords.forEach(c=>{
+    const m=sc.measures[c.m],col=m.cols.find(q=>q.t>=c.t-1e-6),x=c.t===0?m.x1+.6*m.sp:col?col.x-.4*m.sp:m.x1+(m.x2-m.x1)*c.t/(m.len||1);
+    put(m,x,mode==='sym'?esc(c.sym):mode==='rn'?esc(c.rn):esc(c.sym)+'<small>'+esc(c.rn)+'</small>');
+  });
+}
+/* Read ahead: cover the bar being played, and the next one too if asked */
+function smHideDraw(k){
+  document.querySelectorAll('.smpage .smhide').forEach(el=>el.remove());
+  const n=+SM.opt.ahead,tl=SM.tl,sc=SM.score;
+  if(!n||!SM.playing||!tl||(SM.L&&!SM.silent))return;
+  for(let j=k;j<Math.min(tl.marks.length,k+n);j++){
+    const m=sc.measures[tl.marks[j].m],w=$('smPages').children[m.page];
+    if(w)w.appendChild(smBox('smhide',m,sc.pages[m.page]));
+  }
+}
+/* tricky bars: hardest first, but a stretch already played clean waits its turn (a simple spaced repetition) */
+function smTrickyBoxes(){try{return (JSON.parse(localStorage.getItem('chordVoicer.sheetTricky')||'{}'))[SM.name]||{};}catch(e){return {};}}
+function smTrickyMark(from,clean){
+  try{const all=JSON.parse(localStorage.getItem('chordVoicer.sheetTricky')||'{}'),b=all[SM.name]||{};
+    b[from]=clean?(b[from]||0)+1:0;all[SM.name]=b;localStorage.setItem('chordVoicer.sheetTricky',JSON.stringify(all));}catch(e){}
+}
+function smTrickyCells(){
+  const box=smTrickyBoxes();
+  return (SM.score._tricky||(SM.score._tricky=sheetTricky(SM.score))).cells.slice().sort((a,b)=>(box[a.from]||0)-(box[b.from]||0)||b.score-a.score).slice(0,5);
+}
+function smToolsUi(names){
+  const sc=SM.score;if(!sc)return;
+  const o=SM.opt;
+  names=names||(sc.staves===2?['Right hand','Left hand']:Array.from({length:sc.staves},(_,i)=>'Staff '+(i+1)));
+  $('smTools').hidden=false;
+  $('smMineWrap').hidden=!!SM.L||sc.staves<2;$('smTrickyWrap').hidden=!!SM.L;
+  document.querySelectorAll('#smXray button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.x===o.x)));
+  $('smLh').value=o.lh;$('smLh').disabled=sc.staves<2;
+  const opts=[['none','Nobody']].concat(names.map((n,i)=>[String(i),n]));
+  $('smMine').innerHTML=opts.map(([v,n])=>'<button type="button" data-mine="'+v+'" aria-pressed="'+(v==='none'?!Object.values(o.mine).some(Boolean):!!o.mine[v])+'">'+esc(n)+'</button>').join('');
+  $('smWaitBox').checked=o.wait;
+  const base=sc._base||(sc._base=sheetHarmony(sc,0).key);
+  $('smKey').innerHTML=Array.from({length:12},(_,i)=>i-6).map(v=>'<option value="'+v+'"'+(v===o.shift?' selected':'')+'>'+(v?(v>0?'+':'−')+Math.abs(v)+' · ':'As written · ')+esc(makeShift(base,v).label)+'</option>').join('');
+  $('smRoll').checked=o.roll;$('smChords').value=o.chords;$('smAhead').value=String(o.ahead);
+  const box=smTrickyBoxes(),cells=(sc._tricky||(sc._tricky=sheetTricky(sc))).cells;
+  $('smTrickyBtn').disabled=!cells.length;
+  $('smTrickyList').innerHTML=cells.length?cells.map(c=>'<button class="chip" type="button" data-from="'+c.from+'" title="Go there">'+(c.count>1?'Bars '+(c.from+1)+'–'+(c.from+c.count):'Bar '+(c.from+1))+' · '+esc(c.why.join(', '))+(box[c.from]?' · '+'✓'.repeat(Math.min(3,box[c.from])):'')+'</button>').join(''):'<span class="small">Nothing here stands out as harder than the rest.</span>';
+}
+function smToolsInit(){
+  try{$('smToolsBox').open=localStorage.getItem('chordVoicer.sheetToolsOpen')==='1';}catch(e){}
+  $('smToolsBox').addEventListener('toggle',()=>{try{localStorage.setItem('chordVoicer.sheetToolsOpen',$('smToolsBox').open?'1':'0');}catch(e){}});
+  $('smXray').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;SM.opt.x=b.dataset.x;smOptSave();smRearrange();smToolsUi();};
+  $('smLh').onchange=e=>{SM.opt.lh=e.target.value;smOptSave();smRearrange();};
+  $('smMine').onclick=e=>{
+    const b=e.target.closest('[data-mine]');if(!b)return;
+    const v=b.dataset.mine;
+    if(v==='none')SM.opt.mine={};else{SM.opt.mine[v]=!SM.opt.mine[v];if(Object.keys(SM.opt.mine).filter(k=>SM.opt.mine[k]).length>=SM.score.staves&&!SM.opt.wait)SM.opt.mine={[v]:true};}
+    smRearrange();smToolsUi();
+  };
+  $('smWaitBox').onchange=e=>{SM.opt.wait=e.target.checked;smOptSave();smRearrange();};
+  $('smKey').onchange=e=>smShift(+e.target.value);
+  $('smKeyDown').onclick=()=>smShift(SM.opt.shift<=-6?5:SM.opt.shift-1);
+  $('smKeyUp').onclick=()=>smShift(SM.opt.shift>=5?-6:SM.opt.shift+1);
+  $('smRoll').onchange=e=>{SM.opt.roll=e.target.checked;smOptSave();};
+  $('smChords').onchange=e=>{SM.opt.chords=e.target.value;smOptSave();smChordsDraw();};
+  $('smAhead').onchange=e=>{SM.opt.ahead=+e.target.value;smOptSave();smFrame(true);};
+  $('smTrickyBtn').onclick=()=>smLStart('tricky');
+  $('smTrickyList').onclick=e=>{const b=e.target.closest('[data-from]');if(!b||!SM.tl||SM.L)return;const mk=SM.tl.marks.find(k=>k.m===+b.dataset.from);if(mk)smSeek(mk.t);};
+}
+/* which lesson steps get a reading check: the first look at a section, never in another key */
+function smLReads(st){
+  const L=SM.L;if(SM.opt.shift||st.layer==='outline')return false;
+  if(st.layer==='skel')return true;
+  const i=L.steps.indexOf(st);
+  return !(st.hand==='both'&&L.steps.some((s,j)=>j<i&&s.from===st.from));
+}
+
 /* ---------- sheet music lessons ----------
    One short section at a time: hear it, name its notes, then play it on the piano in time with a click.
    The loop follows what practice research keeps finding: work in small chunks, slow down until it is right,
    find the exact notes that went wrong, and only move on once it comes out clean several times running. */
 const SML_HAND={right:'Right hand',left:'Left hand',both:'Both hands'};
-function smLSave(){try{const L=SM.L;if(L)localStorage.setItem('chordVoicer.sheetLesson',JSON.stringify({name:SM.name,bars:L.bars,apart:L.apart,si:L.si,bpm:L.bpm}));}catch(e){}}
-function smLStart(){
+function smLSave(){try{const L=SM.L;if(L&&L.kind!=='tricky')localStorage.setItem('chordVoicer.sheetLesson',JSON.stringify({name:SM.name,bars:L.bars,apart:L.apart,layers:L.layers,si:L.si,bpm:L.bpm}));}catch(e){}}
+function smLStart(kind){
   if(!SM.score)return;
   smStop();
-  const bars=+$('smLBars').value,apart=$('smLApart').checked,steps=sheetLessonSteps(SM.score,bars,apart);
+  const bars=+$('smLBars').value,apart=$('smLApart').checked,layers=$('smLLayers').checked;
+  const tricky=kind==='tricky'?smTrickyCells():null;
+  if(tricky&&!tricky.length){smStatus('Nothing in this piece stands out as tricky. Try the whole-piece lesson.');return;}
+  const steps=sheetLessonSteps(SM.score,bars,apart,{layers,cells:tricky||undefined});
   if(!steps.length)return;
+  SM.gate=null;
   let saved=null;try{saved=JSON.parse(localStorage.getItem('chordVoicer.sheetLesson')||'null');}catch(e){}
-  const keep=saved&&saved.name===SM.name&&saved.bars===bars&&saved.apart===apart&&saved.si<steps.length;
+  const keep=!tricky&&saved&&saved.name===SM.name&&saved.bars===bars&&saved.apart===apart&&!!saved.layers===layers&&saved.si<steps.length;
   /* start well under speed: about three fifths of the playing tempo */
-  SM.L={bars,apart,steps,goal:+$('smLGoal').value,si:keep?saved.si:0,target:SM.bpm,bpm:keep?saved.bpm:Math.max(40,Math.round(SM.bpm*.6/5)*5),phase:'listen',streak:0,fails:0,heard:false,played:[],res:null,quiz:null,qi:0,note:''};
+  SM.L={kind:tricky?'tricky':'piece',cells:tricky,layers,bars,apart,steps,goal:+$('smLGoal').value,si:keep?saved.si:0,target:SM.bpm,bpm:keep?saved.bpm:Math.max(40,Math.round(SM.bpm*.6/5)*5),phase:'listen',streak:0,fails:0,heard:false,played:[],res:null,quiz:null,qi:0,note:''};
   smLSection();
 }
 function smLQuit(){
@@ -6014,7 +6434,7 @@ function smLQuit(){
   SM.onEnd=null;smStop();
   SM.bpm=SM.L.target;SM.L=null;SM.silent=false;SM.click=false;SM.mute={};
   smLMarks();
-  if(SM.score){SM.tl=sheetTimeline(SM.score,SM.follow);smUi();smFrame(true);}
+  if(SM.score){smRetime();smUi();smFrame(true);}
 }
 function smLStep(){return SM.L.steps[SM.L.si];}
 function smLSection(){
@@ -6022,7 +6442,7 @@ function smLSection(){
   SM.onEnd=null;smStop();
   L.phase='listen';L.streak=0;L.fails=0;L.heard=false;L.res=null;L.quiz=null;L.note='';
   SM.mute=st.hand==='right'?{1:true}:st.hand==='left'?{0:true}:{};
-  SM.tl=sheetTimeline(SM.score,false,Array.from({length:st.count},(_,i)=>st.from+i));
+  SM.tl=smArr(sheetTimeline(SM.score,false,Array.from({length:st.count},(_,i)=>st.from+i)),st.layer);
   SM.silent=false;SM.bpm=L.bpm;
   smLSave();smUi();smLMarks();smFrame(true);smLShow();
   const m=SM.score.measures[st.from],wrap=$('smPages').children[m.page];
@@ -6046,9 +6466,11 @@ function smLMarks(){
 }
 function smLShow(){
   const L=SM.L;if(!L)return;
-  const st=smLStep(),sc=SM.score,last=L.si+1>=L.steps.length,reads=!(L.apart&&st.hand==='both'&&sc.staves===2&&L.steps.some(s=>s.from===st.from&&s.hand!=='both'));
+  const st=smLStep(),sc=SM.score,last=L.si+1>=L.steps.length,reads=smLReads(st);
   const bars=st.count>1?'Bars '+(st.from+1)+' to '+(st.from+st.count):'Bar '+(st.from+1);
-  $('smLWhere').textContent=bars+(sc.staves===2?' · '+SML_HAND[st.hand]:'')+'  ('+(L.si+1)+' of '+L.steps.length+')';
+  const layer=st.layer==='skel'?' · skeleton: tune and bass':st.layer==='outline'?' · outline: outer notes':'';
+  const cell=L.kind==='tricky'&&L.cells?L.cells.find(c=>c.from===st.from):null;
+  $('smLWhere').textContent=(L.kind==='tricky'?'Tricky bars · ':'')+bars+(layer||(sc.staves===2?' · '+SML_HAND[st.hand]:''))+(cell&&cell.why.length?' · '+cell.why.join(', '):'')+'  ('+(L.si+1)+' of '+L.steps.length+')';
   const names=reads?['Listen','Read','Play']:['Listen','Play'],cur=L.phase==='listen'?0:L.phase==='read'?1:names.length-1;
   $('smLSteps').innerHTML=names.map((n,i)=>'<span class="chip'+(i<cur?' done':'')+'"'+(i===cur?' aria-current="true"':'')+'>'+(i+1)+'. '+n+'</span>').join('');
   $('smLBpm').textContent=L.bpm+' bpm';
@@ -6104,12 +6526,12 @@ function smLAct(a){
     smPlay();smLShow();return;
   }
   if(a==='skiphear'||a==='next'){
-    const reads=!(L.apart&&st.hand==='both'&&SM.score.staves===2&&L.steps.some(s=>s.from===st.from&&s.hand!=='both'));
-    if(reads){L.phase='read';L.quiz=sheetQuiz(smLNotes(),6,Math.random);L.qi=0;L.note='';}
+    const reads=smLReads(st);
+    if(reads){L.phase='read';L.quiz=sheetQuiz(smLNotes().filter(n=>!n.gen),6,Math.random);L.qi=0;L.note='';}
     else L.phase='play';
     smLMarks();smLShow();return;
   }
-  if(a==='reread'){L.quiz=sheetQuiz(smLNotes(),6,Math.random);L.qi=0;L.note='';smLMarks();smLShow();return;}
+  if(a==='reread'){L.quiz=sheetQuiz(smLNotes().filter(n=>!n.gen),6,Math.random);L.qi=0;L.note='';smLMarks();smLShow();return;}
   if(a==='skipread'||a==='toplay'){L.phase='play';L.res=null;L.note='';smLMarks();smLShow();return;}
   if(a==='slower'||a==='faster'){smLTempo(a==='slower'?-10:10);a='go';}
   if(a==='go'){
@@ -6124,7 +6546,12 @@ function smLAct(a){
     return;
   }
   if(a==='advance'){
-    if(L.si+1>=L.steps.length){smLQuit();smStatus('Lesson finished. You have played the whole piece: now try it straight through.');try{localStorage.removeItem('chordVoicer.sheetLesson');}catch(e){}return;}
+    const nxt=L.steps[L.si+1];
+    if(L.kind==='tricky'&&(!nxt||nxt.from!==st.from))smTrickyMark(st.from,!!(L.res&&L.res.clean&&L.streak>=L.goal));
+    if(L.si+1>=L.steps.length){
+      const tricky=L.kind==='tricky';smLQuit();
+      if(tricky){smStatus('Tricky bars done. Next time, the ones that took longest come first.');smToolsUi();return;}
+      smStatus('Lesson finished. You have played the whole piece: now try it straight through.');try{localStorage.removeItem('chordVoicer.sheetLesson');}catch(e){}return;}
     L.si++;smLSection();return;
   }
   if(a==='back'){L.si--;smLSection();}
@@ -6166,7 +6593,7 @@ function smLAnswer(ans){
   smLMarks();smLShow();
 }
 function smLInit(){
-  $('smTeachBtn').onclick=smLStart;
+  $('smTeachBtn').onclick=()=>smLStart('piece');
   $('smLQuit').onclick=smLQuit;
   $('smLActs').onclick=e=>{const b=e.target.closest('[data-act]');if(b)smLAct(b.dataset.act);};
   $('smLQuiz').onclick=e=>{const b=e.target.closest('[data-ans]');if(b)smLAnswer(b.dataset.ans);};
@@ -6223,7 +6650,7 @@ function sheetInit(){
   };
   $('smFollow').onchange=e=>{
     smStop();SM.follow=e.target.checked;
-    if(SM.score){SM.tl=sheetTimeline(SM.score,SM.follow);smFrame(true);}
+    if(SM.score){smRetime();smFrame(true);}
   };
   $('smHands').onclick=e=>{
     const b=e.target.closest('[data-staff]');if(!b)return;
@@ -6233,7 +6660,7 @@ function sheetInit(){
     smUi();
   };
   $('smPages').addEventListener('click',smTap);
-  smLInit();
+  smLInit();smToolsInit();
   document.addEventListener('keydown',e=>{
     if(!SM.open||!SM.tl||SM.L||e.key!==' '||e.repeat)return;
     const tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='select'||tag==='button')return;

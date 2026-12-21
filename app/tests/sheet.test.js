@@ -134,3 +134,55 @@ test('a played run is judged note by note', () => {
   assert.strictEqual(E.sheetJudge(long, long.slice(3), 0.25).clean, false);
   assert.strictEqual(E.sheetJudge([], [], 0.25).clean, false);
 });
+
+/* ---------- practice tools ---------- */
+/* a made-up score: one measure per chord, four beats, all notes held for the bar */
+const chordScore = (fifths, bars) => ({
+  staves: 2,
+  measures: bars.map((ns, i) => ({ i, len: 4, fifths, page: 0, x1: 0, x2: 10, notes: ns.map(m => ({ t: 0, dur: 4, midi: m, staff: m < 60 ? 1 : 0, d: 0 })) })),
+});
+
+test('names the chords over the bars, with Roman numerals and secondary dominants', () => {
+  const sc = chordScore(0, [[48, 64, 67, 72], [45, 61, 64, 67], [50, 65, 69, 74], [43, 59, 62, 65], [48, 64, 67, 72]]);
+  const h = E.sheetHarmony(sc, 0);
+  assert.strictEqual(h.key.label, 'C major');
+  assert.deepStrictEqual(h.chords.map(c => c.sym + ' ' + c.rn), ['C I', 'A7 V7/ii', 'Dm ii', 'G7 V7', 'C I']);
+  /* up a whole step, everything moves with it */
+  assert.deepStrictEqual(E.sheetHarmony(sc, 2).chords.map(c => c.sym + ' ' + c.rn), ['D I', 'B7 V7/ii', 'Em ii', 'A7 V7', 'D I']);
+});
+
+test('reads the chords of the test piece in its key', () => {
+  const h = E.sheetHarmony(E.sheetRead(load('sheet-simple.json')), 0);
+  assert.strictEqual(h.key.label, 'D major');
+  assert.deepStrictEqual(h.chords.map(c => c.sym), ['D', 'D', 'G', 'Bm']);
+});
+
+test('makes a skeleton, an outline, other keys and left hand voicings from the score', () => {
+  const score = E.sheetRead(load('sheet-simple.json')), tl = E.sheetTimeline(score, true);
+  const at = (notes, t, s) => notes.filter(n => n.t === t && n.staff === s).map(n => name(n.midi));
+  /* bar 2 beat 3 has a three-note right hand chord over a two-note left hand */
+  assert.deepStrictEqual(at(tl.notes, 7, 0), ['D4', 'F#4', 'A4']);
+  const skel = E.sheetArrange(tl, score, { rh: 'top', lh: 'low' });
+  assert.deepStrictEqual(at(skel.notes, 7, 0), ['A4']);
+  assert.deepStrictEqual(at(skel.notes, 4, 1), ['D3']);
+  const outline = E.sheetArrange(tl, score, { rh: 'outer', lh: 'outer' });
+  assert.deepStrictEqual(at(outline.notes, 7, 0), ['D4', 'A4']);
+  assert.deepStrictEqual(at(outline.notes, 4, 1), ['D3', 'A3']);
+  const up = E.sheetArrange(tl, score, { shift: 3 });
+  assert.deepStrictEqual(at(up.notes, 7, 0), ['F4', 'A4', 'C5']);
+  /* shells follow the shell drill's rule: G and above go low with root and 7th, D sits higher with root and 3rd */
+  const shells = E.sheetArrange(tl, score, { lh: 'shell' }, E.sheetHarmony(score, 0));
+  assert.deepStrictEqual(at(shells.notes, 0, 1), ['D3', 'F#3']);
+  assert.deepStrictEqual(at(shells.notes, 8, 1), ['G2', 'F#3']);
+  assert.ok(shells.notes.filter(n => n.staff === 1).every(n => n.gen));
+  const rootless = E.sheetArrange(tl, score, { lh: 'rootless' }, E.sheetHarmony(score, 0));
+  assert.strictEqual(at(rootless.notes, 0, 1).length, 4);
+});
+
+test('finds the tricky bars and builds a lesson from them', () => {
+  const score = E.sheetRead(load('sheet-repeats.json')), tr = E.sheetTricky(score);
+  assert.strictEqual(tr.cells[0].from, 5);
+  assert.ok(tr.cells[0].why.includes('fast notes'));
+  const steps = E.sheetLessonSteps(score, 4, true, { cells: tr.cells.slice(0, 1), layers: true });
+  assert.deepStrictEqual(steps.map(s => s.from + ':' + (s.layer || s.hand)), ['5:skel', '5:outline', '5:right', '5:left', '5:both']);
+});
