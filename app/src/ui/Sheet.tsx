@@ -5,12 +5,12 @@ import { F } from '../core/theme';
 import { useStore } from '../core/store';
 import * as C from '../core/controller';
 import * as M from '../core/sheet';
-import { Btn, Check, Chip, H2, Panel, Row, Select, Slider, T, useC } from './kit';
+import { Btn, Check, Chip, Grid, H2, Panel, Row, Seg, Select, Slider, T, useC } from './kit';
 import { useSafeAreaInsets } from './safe';
 import { MidiButtons, MidiStatus, Status, instOptions } from './Main';
 
 const { S, V } = C, { SM } = M;
-const PAPER = { shade: 'rgba(15,107,92,.13)', section: 'rgba(53,88,214,.09)', cursor: '#dd4f1c', odd: '#a15c00', missed: '#c8102e', staff: ['#0c8f7a', '#3558d6', '#dd4f1c'] };
+const PAPER = { shade: 'rgba(15,107,92,.13)', section: 'rgba(53,88,214,.09)', cursor: '#dd4f1c', odd: '#a15c00', missed: '#c8102e', chord: '#8a3300', staff: ['#0c8f7a', '#3558d6', '#dd4f1c'] };
 
 /* what changes many times a second on one page: the shaded measure, the cursor and the sounding notes */
 function PageLive({ i, k }: { i: number; k: number }) {
@@ -23,6 +23,8 @@ function PageLive({ i, k }: { i: number; k: number }) {
         const d = 1.5 * sc.measures[n.m].sp * k;
         return <View key={j} pointerEvents="none" style={{ position: 'absolute', left: n.x * k - d / 2, top: n.y * k - d / 2, width: d, height: d, borderRadius: d / 2, opacity: .8, backgroundColor: PAPER.staff[Math.min(2, n.staff)] }} />;
       })}
+      {/* Read ahead: the bar being played is covered */}
+      {cur.hide.map((j: number) => { const h = sc.measures[j]; return h.page === i ? <View key={'h' + j} pointerEvents="none" style={{ position: 'absolute', left: h.x1 * k, top: h.y1 * k, width: (h.x2 - h.x1) * k, height: (h.y2 - h.y1) * k, backgroundColor: '#fff', borderRadius: 4 }} /> : null; })}
     </>
   );
 }
@@ -41,6 +43,12 @@ function Page({ i, onY }: { i: number; onY: (i: number, y: number, h: number) =>
       {w ? <>
         {sc.measures.map((m: any, j: number) => m.page === i && marks.section.includes(j) ? <View key={'s' + j} pointerEvents="none" style={{ position: 'absolute', left: m.x1 * k, top: m.y1 * k, width: (m.x2 - m.x1) * k, height: (m.y2 - m.y1) * k, backgroundColor: PAPER.section, borderRadius: 4 }} /> : null)}
         {sc.measures.map((m: any, j: number) => m.page === i && m.odd ? <View key={'o' + j} pointerEvents="none" style={{ position: 'absolute', left: m.x1 * k, top: m.y1 * k, width: (m.x2 - m.x1) * k, height: (m.y2 - m.y1) * k, borderWidth: 1.5, borderStyle: 'dashed', borderColor: PAPER.odd, borderRadius: 4 }} /> : null)}
+        {SM.chords.map((q: any, j: number) => q.page === i ? (
+          <View key={'c' + j} pointerEvents="none" style={{ position: 'absolute', left: q.x * k - 2, bottom: (pg.h - q.y) * k, backgroundColor: q.key ? PAPER.chord : 'rgba(255,255,255,.7)', paddingHorizontal: q.size * k * .25, borderRadius: 3 }}>
+            <Text style={{ fontFamily: F.monoMed, fontWeight: '700', fontSize: q.size * k, lineHeight: q.size * k * 1.1, color: q.key ? '#fff' : PAPER.chord }}>{q.sym}</Text>
+            {q.rn ? <Text style={{ fontFamily: F.monoMed, fontSize: q.size * k * .82, lineHeight: q.size * k * .9, color: PAPER.staff[1] }}>{q.rn}</Text> : null}
+          </View>
+        ) : null)}
         <PageLive i={i} k={k} />
         {marks.ring && marks.ring.page === i ? ring(marks.ring, 'q', 2.6, PAPER.cursor, 3) : null}
         {marks.missed.filter((n: any) => n.page === i).map((n: any, j: number) => ring(n, 'x' + j, 2.2, PAPER.missed, 2.5))}
@@ -53,12 +61,12 @@ function Keys() {
   const c = useC(), cur = M.smCur.use();
   const isB = (n: number) => [1, 3, 6, 8, 10].includes(n % 12);
   const range = React.useMemo(() => {
-    const ms: number[] = SM.score.measures.flatMap((m: any) => m.notes.map((n: any) => n.midi));
+    const ms: number[] = SM.tl.notes.map((n: any) => n.midi);
     let lo = Math.min(48, ...ms), hi = Math.max(72, ...ms); lo -= lo % 12; hi += 11 - hi % 12; hi = Math.min(hi + 1, 108); lo = Math.max(lo, 21);
     const white: number[] = [], black: { m: number; at: number }[] = [];
     for (let n = lo; n <= hi; n++) { if (isB(n)) black.push({ m: n, at: white.length }); else white.push(n); }
     return { white, black };
-  }, [SM.score]);
+  }, [SM.tl]);
   const col = (m: number, base: string) => { const k = cur.keys[m]; return k === 's0' ? c.rh : k === 's1' ? c.lh : k ? c.mel : base; };
   return (
     <View accessibilityLabel="Keyboard showing the notes being played" style={{ height: 62, flexDirection: 'row' }}>
@@ -68,6 +76,7 @@ function Keys() {
   );
 }
 function Transport() {
+  const c = useC();
   return (
     <Panel style={{ paddingVertical: 10, paddingHorizontal: 14, gap: 8 }}>
       <Row>
@@ -77,6 +86,7 @@ function Transport() {
         <Slider a11y="Tempo" value={SM.bpm} min={30} max={220} step={1} onChange={M.smTempo} width={200} />
         <T small mono>{SM.bpm} bpm</T>
       </Row>
+      {SM.wait ? <T small b color={c.accent}>{SM.wait}</T> : null}
     </Panel>
   );
 }
@@ -105,6 +115,80 @@ function Lesson() {
         </Row>
       ) : null}
     </Panel>
+  );
+}
+
+function Tool({ title, children }: { title: string; children: React.ReactNode }) {
+  return <View style={{ gap: 6, alignItems: 'flex-start' }}><T b>{title}</T>{children}</View>;
+}
+/* the website's Practice tools panel: folded away until asked for */
+function Tools({ hands }: { hands: string[] }) {
+  const c = useC(), o = SM.opt, sc = SM.score, v = M.smToolsView();
+  return (
+    <Panel>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: SM.toolsOpen }} onPress={() => M.smTool('open', !SM.toolsOpen)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 }}>
+        <Text style={{ fontFamily: F.display, fontSize: 16.8, color: c.ink }}>{SM.toolsOpen ? '▾' : '▸'} Practice tools</Text>
+        <T small>simplify · play one hand · other keys · chords · read ahead · tricky bars</T>
+      </Pressable>
+      {SM.toolsOpen ? (
+        <Grid min={260} gap={18} rowGap={14}>
+          <Tool title="Simplify">
+            <Seg items={[{ value: 'all', label: 'Full' }, { value: 'outer', label: 'Outline' }, { value: 'skel', label: 'Skeleton' }]} value={o.x} onChange={x => M.smTool('x', x)} />
+            {sc.staves > 1 ? <Row><T small>Left hand</T><Select value={o.lh} onChange={x => M.smTool('lh', x)} options={[{ value: 'all', label: 'As written' }, { value: 'low', label: 'Lowest notes only' }, { value: 'root', label: 'Chord roots' }, { value: 'shell', label: 'Shell voicings' }, { value: 'rootless', label: 'Rootless voicings' }]} /></Row> : null}
+            <T small>Skeleton is the tune over the bass line; Outline adds the outer notes of each hand. Shell and rootless swap the written left hand for jazz voicings of the chords.</T>
+          </Tool>
+          {!SM.L && sc.staves > 1 ? (
+            <Tool title="You play">
+              <Row gap={4}>
+                <Btn label="Nobody" pressed={v.nobody} onPress={() => M.smTool('mine', 'none')} />
+                {hands.map((n, i) => <Btn key={n} label={n} pressed={!!o.mine[i]} onPress={() => M.smTool('mine', i)} />)}
+              </Row>
+              <Check label="Wait for me" value={!!o.wait} onChange={x => M.smTool('wait', x)} />
+              <T small>The app plays the rest. With Wait for me it holds at each of your notes until you play them, so you set the pace.</T>
+            </Tool>
+          ) : null}
+          <Tool title="Key">
+            <Row>
+              <Btn label="−" a11y="Down a half step" onPress={() => M.smTool('keyDown')} />
+              <Select a11y="Key to play in" value={o.shift} onChange={x => M.smTool('key', x)} options={v.keys} />
+              <Btn label="+" a11y="Up a half step" onPress={() => M.smTool('keyUp')} />
+            </Row>
+            <Check label="Each time it ends, go on to the next key round the circle" value={!!o.roll} onChange={x => M.smTool('roll', x)} />
+          </Tool>
+          <Tool title="Chords on the page">
+            <Select value={o.chords} onChange={x => M.smTool('chords', x)} options={[{ value: 'off', label: 'Off' }, { value: 'sym', label: 'Chord symbols' }, { value: 'rn', label: 'Roman numerals' }, { value: 'both', label: 'Both' }]} />
+            <T small>Worked out from the notes, so take them as a strong guess. V/x is a secondary dominant; a key name marks a modulation.</T>
+          </Tool>
+          <Tool title="Read ahead">
+            <Select value={+o.ahead} onChange={x => M.smTool('ahead', x)} options={[{ value: 0, label: 'Off' }, { value: 1, label: 'Hide the bar being played' }, { value: 2, label: 'Hide that bar and the next' }]} />
+            <T small>While it plays, the bar you are on is covered, so your eyes have to stay ahead of your hands.</T>
+          </Tool>
+          {!SM.L ? (
+            <Tool title="Tricky bars">
+              <Btn primary label="Drill the tricky bars" disabled={!v.cells.length} onPress={() => M.smTool('tricky')} />
+              <T small>Two bars at a time, hardest first. The ones that take longest come round first next time.</T>
+              {v.cells.length ? <Row>{v.cells.map((q: any) => <Chip key={q.from} label={q.label} a11y={q.label + '. Go there'} onPress={() => M.smTool('trickyGo', q.from)} />)}</Row>
+                : <T small>Nothing here stands out as harder than the rest.</T>}
+            </Tool>
+          ) : null}
+        </Grid>
+      ) : null}
+    </Panel>
+  );
+}
+/* where to look for PDFs this screen can read */
+function Sources() {
+  const [open, setOpen] = useState(false), B = ({ children }: { children: React.ReactNode }) => <T small b>{children}</T>;
+  return (
+    <View style={{ alignSelf: 'stretch', gap: 6 }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}><T small>{open ? '▾' : '▸'} Where to find free sheet music that works here</T></Pressable>
+      {open ? <>
+        <T small>• <B>MuseScore-made PDFs</B> read best: OpenScore (openscore.cc) and the public-domain scores on musescore.com export clean PDFs.</T>
+        <T small>• <B>CPDL</B> (cpdl.org) and <B>Hymnary.org</B>: four-part hymns and choral pieces, great for reading block chords. Pick the editions typeset in Sibelius, Finale or MuseScore.</T>
+        <T small>• <B>IMSLP</B> (imslp.org): the biggest library, but most of it is scans of old printed pages, which this screen cannot read yet. Look for editions marked as typeset.</T>
+        <T small>• <B>Mutopia</B> (mutopiaproject.org) is engraved with LilyPond, whose PDFs this screen cannot read yet.</T>
+      </> : null}
+    </View>
   );
 }
 
@@ -142,6 +226,7 @@ export function Sheet() {
             <View style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: c.line, borderRadius: 12, paddingVertical: 18, paddingHorizontal: 16, alignItems: 'center', gap: 10 }}>
               <Btn primary label="Choose a PDF" disabled={SM.busy} onPress={M.smPick} />
               <T small style={{ textAlign: 'center' }}>Works with PDFs saved from notation software such as Sibelius, Finale, MuseScore or Dorico, which is how most downloaded sheet music is made. Scans and photos of paper pages are not read yet. The file stays on this device.</T>
+              <Sources />
             </View>
             {SM.status.t ? <Status warn={SM.status.warn}>{SM.status.t}</Status> : null}
           </Panel>
@@ -155,14 +240,16 @@ export function Sheet() {
               {V.inst.t ? <Status warn={V.inst.warn}>{V.inst.t}</Status> : null}
               {!SM.L ? (
                 <Row>
-                  <Btn primary label="Teach me this piece" onPress={M.smLStart} />
+                  <Btn primary label="Teach me this piece" onPress={() => M.smLStart('piece')} />
                   <Row><T small>Bars at a time</T><Select value={SM.bars} onChange={v => M.smLSet('bars', v)} options={[1, 2, 4, 8].map(v => ({ value: v, label: String(v) }))} /></Row>
                   <Row><T small>Clean runs to move on</T><Select value={SM.goal} onChange={v => M.smLSet('goal', v)} options={[2, 3].map(v => ({ value: v, label: String(v) }))} /></Row>
                   {sc.staves === 2 ? <Check label="Each hand alone first" value={SM.apart} onChange={v => M.smLSet('apart', v)} /> : null}
+                  <Check label="Start each section from its skeleton" value={SM.layers} onChange={v => M.smLSet('layers', v)} />
                 </Row>
               ) : null}
             </Panel>
           ) : null}
+          {sc ? <Tools hands={hands} /> : null}
         </View>
         {/* this row stays at the top of the screen while the pages scroll under it */}
         <View onLayout={e => { lay.current.sticky = e.nativeEvent.layout.height; }} style={{ backgroundColor: c.bg }}>
