@@ -2715,4 +2715,132 @@ function sheetTricky(score){
       cells.push(Object.assign(c,{why:[...new Set([].concat(per[c.from].why,per[c.from+1]&&c.count>1?per[c.from+1].why:[]))]}));});
   return {per,cells};
 }
-module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ALT,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
+/* ---------- brush up: short refreshers on one topic, away from the page ----------
+   Reading a piece leans on several skills at once. When one has gone rusty (the bass clef, a key signature,
+   what notes make a chord) it is quicker to drill it alone for a minute than to fight it inside the music.
+   Each round is built from the section being learned where it can be, so the refresher is about this piece. */
+const SHEET_BRUSH={
+  treble:{name:'Treble clef',about:'Name notes on the treble staff: the right hand’s notes from this music, then others around them.'},
+  bass:{name:'Bass clef',about:'Name notes on the bass staff: the left hand’s notes from this music, then others around them.'},
+  keysig:{name:'Key signature',about:'Which key a signature means, and which notes it changes.'},
+  chords:{name:'Chords',about:'The chords in this music: play each one, or pick its notes.'},
+  voicing:{name:'Voicings',about:'The left-hand voicing of each chord in this music: play it, or pick its notes from the bottom up.'}
+};
+const SHEET_SIG_MAJ={'-7':'C♭','-6':'G♭','-5':'D♭','-4':'A♭','-3':'E♭','-2':'B♭','-1':'F','0':'C','1':'G','2':'D','3':'A','4':'E','5':'B','6':'F♯','7':'C♯'};
+const SHEET_SIG_MIN={'-7':'A♭','-6':'E♭','-5':'B♭','-4':'F','-3':'C','-2':'G','-1':'D','0':'A','1':'E','2':'B','3':'F♯','4':'C♯','5':'G♯','6':'D♯','7':'A♯'};
+/* each chord quality as [half steps above the root, which degree it is] */
+const SHEET_BQ={maj:[[0,1],[4,3],[7,5]],min:[[0,1],[3,3],[7,5]],dim:[[0,1],[3,3],[6,5]],aug:[[0,1],[4,3],[8,5]],sus4:[[0,1],[5,4],[7,5]],
+  maj7:[[0,1],[4,3],[7,5],[11,7]],min7:[[0,1],[3,3],[7,5],[10,7]],dom7:[[0,1],[4,3],[7,5],[10,7]],hdim:[[0,1],[3,3],[6,5],[10,7]],dim7:[[0,1],[3,3],[6,5],[9,7]]};
+const SHEET_ACC={'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'};
+/* the letter a degree falls on above a root name, with the sharp or flat it needs */
+function sheetDegName(root,rootName,semi,deg){
+  const L=LETTERS[(LETTERS.indexOf(rootName[0])+deg-1)%7],a=mod(mod(root+semi,12)-LETTER_PC[L]+6,12)-6;
+  return L+(SHEET_ACC[a]!=null?SHEET_ACC[a]:'');
+}
+/* which refreshers fit what is being worked on. ctx: hand ('right', 'left' or 'both'), layer ('skel' or 'outline'),
+   lh (the left hand setting: 'root', 'shell', 'rootless'...), chords (chords shown on the page: anything but 'off').
+   Without a lesson the list is every topic, the ones that fit the settings first. */
+function sheetBrushFor(score,ctx){
+  ctx=ctx||{};
+  const two=score.staves>=2,out=[],add=k=>{if(!out.includes(k))out.push(k);};
+  const lowOne=!two&&(()=>{const ds=score.measures.flatMap(m=>m.notes.map(n=>n.d));return ds.length&&ds.reduce((s,d)=>s+d,0)/ds.length<27;})();
+  if(['shell','rootless'].includes(ctx.lh))add('voicing');
+  if(ctx.layer||ctx.lh==='root'||(ctx.chords&&ctx.chords!=='off'))add('chords');
+  if(!two)add(lowOne?'bass':'treble');
+  else if(ctx.hand==='right')add('treble');
+  else if(ctx.hand==='left')add('bass');
+  else if(ctx.hand==='both'){add('treble');add('bass');}
+  if(ctx.hand&&score.measures.some(m=>m.fifths))add('keysig');
+  if(!ctx.hand)['treble','bass','keysig','chords','voicing'].forEach(add);
+  return out;
+}
+/* A round of cards on one topic. o: from and count (the bars being learned; the whole piece when left out),
+   harm (sheetHarmony's answer, for chords and voicings), lh (the voicing kind), max cards. rand gives 0 to 1.
+   Every card has a prompt, the answer and four options to tap; a note card also takes the key from the piano,
+   a chord or voicing card takes the chord itself. Wrong options are the slips a player really makes. */
+function sheetBrushCards(score,topic,o,rand){
+  o=o||{};rand=rand||Math.random;
+  const max=o.max||8,M=score.measures,from=o.from||0,count=o.count||M.length;
+  const near=M.slice(from,from+count),fifths=Math.max(-7,Math.min(7,(near[0]||M[0]||{}).fifths||0));
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  if(topic==='treble'||topic==='bass'){
+    const g=topic==='treble',lo=g?26:13,hi=g?42:30,staff=score.staves>=2?(g?0:score.staves-1):0;
+    const sig=d=>{const l=mod(d,7),f=fifths;return f>0&&'FCGDAEB'.slice(0,f).includes(LETTERS[l])?1:f<0&&'BEADGCF'.slice(0,-f).includes(LETTERS[l])?-1:0;};
+    const pitch=(d,a)=>12*(Math.floor(d/7)+1)+SHEET_STEP[mod(d,7)]+a;
+    /* the music's own notes first (as written, so the page and the card agree), then others to fill the range */
+    const own=[],seen=new Set();
+    near.forEach(m=>m.notes.forEach(n=>{if(n.staff===staff&&!n.tied&&n.d>=lo&&n.d<=hi&&!seen.has(n.d+'_'+n.midi)){seen.add(n.d+'_'+n.midi);own.push({d:n.d,midi:n.midi,staff,fifths:m.fifths||0});}}));
+    const pool=shuffle(own).slice(0,Math.ceil(max*.6));
+    for(let tries=0;pool.length<max&&tries<200;tries++){
+      /* mostly on the staff, sometimes a ledger line or two out */
+      const d=rand()<.75?(g?30:18)+Math.floor(rand()*9):lo+Math.floor(rand()*(hi-lo+1));
+      if(pool.some(p=>p.d===d))continue;
+      pool.push({d,midi:pitch(d,sig(d)),staff,fifths});
+    }
+    return sheetQuiz(shuffle(pool).map((p,i)=>Object.assign(p,{t:i})),max,rand).map(q=>({type:'note',clef:g?'g':'f',fifths:q.note.fifths,d:q.note.d,midi:q.note.midi,
+      prompt:'Which note is this? Tap its name, or play it on your piano.',answer:q.answer,options:q.options}));
+  }
+  if(topic==='keysig'){
+    const cards=[],names=f=>SHEET_SIG_MAJ[f]+' major';
+    const accs=f=>f>0?'FCGDAEB'.slice(0,f).split('').map(l=>l+'♯'):f<0?'BEADGCF'.slice(0,-f).split('').map(l=>l+'♭'):[];
+    const opts=(f,fmt,others)=>{const s=[fmt(f)];others.forEach(x=>{if(s.length<4&&x>=-7&&x<=7&&!s.includes(fmt(x)))s.push(fmt(x));});return shuffle(s);};
+    /* the music's own signature, both ways round, then its neighbours on the circle */
+    const sigs=[fifths];[1,-1,2,-2,3,-3,4,-4].forEach(k=>{const f=fifths+k;if(f>=-6&&f<=6&&sigs.length<Math.max(2,max-2))sigs.push(f);});
+    const mixed=[sigs[0]].concat(shuffle(sigs.slice(1)));
+    mixed.forEach((f,i)=>{
+      cards.push({type:'keysig',clef:'g',fifths:f,prompt:'Which major key has this key signature?',answer:names(f),
+        /* the near misses: one sharp or flat out, or sharps read as flats */
+        options:opts(f,names,[f+1,f-1,-f,f+2,f-2]),after:'Its relative minor is '+SHEET_SIG_MIN[f]+' minor.',own:i===0});
+      if(i===0&&f){
+        const fmt=x=>accs(x).join(' ')||'None';
+        cards.push({type:'keysig',clef:'g',fifths:f,prompt:'Which notes does this key signature change?',answer:fmt(f),options:opts(f,fmt,[f+1,f-1,-f,f+2]),own:true});
+      }
+    });
+    return cards.slice(0,max);
+  }
+  if(topic==='chords'||topic==='voicing'){
+    const harm=o.harm;if(!harm)return [];
+    const kind=['shell','rootless'].includes(o.lh)?o.lh:'shell';
+    const inRange=c=>c.m>=from&&c.m<from+count;
+    const list=[],seen=new Set(),take=c=>{const k=c.sym;if(seen.has(k)||!SHEET_BQ[c.q])return;seen.add(k);list.push(c);};
+    harm.chords.filter(inRange).forEach(take);
+    /* too few in the section: bring in the piece's other chords, nearest first */
+    harm.chords.filter(c=>!inRange(c)).sort((a,b)=>Math.abs(a.m-from)-Math.abs(b.m-from)).forEach(c=>{if(list.length<Math.min(max,4))take(c);});
+    let prev=null;
+    return list.slice(0,max).map(c=>{
+      const key=harm.keys[c.m]||harm.key,rootName=spellRoot(c.root,key),iv=SHEET_BQ[c.q];
+      const name=(set)=>set.map(([s,d])=>sheetDegName(c.root,rootName,s,d));
+      /* change one note a half step and keep its letter: a major 3rd for a minor one, the wrong 7th, the 5th moved */
+      const slips=set=>[[3,4],[4,3],[11,10],[10,11],[7,6],[6,7],[9,10],[2,1],[8,7],[7,8]].map(([a,b])=>set.some(([s])=>s===a)&&!set.some(([s])=>s===b)?set.map(([s,d])=>[s===a?b:s,d]):null).filter(Boolean);
+      const opts=(set)=>{const right=name(set).join(' '),out=[right];slips(set).forEach(x=>{const t=name(x).join(' ');if(out.length<4&&!out.includes(t))out.push(t);});return {answer:right,options:shuffle(out)};};
+      const label=c.sym+(c.rn?' ('+c.rn+' in '+key.label+')':'');
+      if(topic==='chords'){
+        const r=opts(iv);
+        return Object.assign({type:'chord',sym:c.sym,rn:c.rn,key:key.label,root:c.root,q:c.q,pcs:iv.map(([s])=>mod(c.root+s,12)),
+          midis:iv.map(([s])=>60+mod(c.root-60,12)+s),prompt:'Play '+label+', in any inversion, or pick its notes.'},r);
+      }
+      const v=sheetLhVoicing(c,kind,prev);prev=v;
+      /* which degree each note of the voicing is, from the bottom up */
+      const deg=s=>({0:1,1:9,2:9,3:3,4:3,5:4,6:5,7:5,8:c.q==='aug'?5:13,9:c.q==='dim7'?7:13,10:7,11:7})[s];
+      const set=v.map(n=>[mod(n-c.root,12),deg(mod(n-c.root,12))]);
+      const r=opts(set),has=x=>set.some(([q])=>q===x);
+      /* the chord the voicing makes: a triad on the page comes out as its 7th or 9th chord */
+      const dom=c.q==='dom7'||/^V/.test(c.rn||'');
+      const as=rootName+(kind==='rootless'&&has(2)?(has(10)&&has(4)?'9':has(11)?'maj9':'m9'):dom?'7':c.q==='dim7'?'°7':['dim','hdim'].includes(c.q)?'ø7':['min','min7'].includes(c.q)?'m7':'maj7'),
+        label2=c.sym+(as&&as!==c.sym?' (as '+as+')':'')+(c.rn?', '+c.rn+' in '+key.label:'');
+      return Object.assign({type:'voicing',kind,sym:c.sym,as,rn:c.rn,key:key.label,root:c.root,q:c.q,pcs:v.map(n=>mod(n,12)),midis:v,low:mod(v[0],12),
+        prompt:'Play the '+(kind==='rootless'?'rootless voicing':'left-hand shell')+' for '+label2+', or pick its notes from the bottom up.'},r);
+    });
+  }
+  return [];
+}
+/* is a chord held on the piano the card's chord? notes: the keys down. A chord card takes any inversion and
+   doubling; a voicing card also wants its own bottom note. Returns 'yes', 'no' or 'wait' (not enough keys yet). */
+function sheetBrushHeld(card,notes){
+  const pcs=[...new Set(notes.map(n=>mod(n,12)))],want=[...new Set(card.pcs)];
+  if(pcs.length<want.length)return pcs.every(p=>want.includes(p))?'wait':'no';
+  const same=pcs.length===want.length&&want.every(p=>pcs.includes(p));
+  if(!same)return 'no';
+  return card.type==='voicing'&&mod(Math.min(...notes),12)!==card.low?'no':'yes';
+}
+module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ACC,SHEET_ALT,SHEET_BQ,SHEET_BRUSH,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SIG_MAJ,SHEET_SIG_MIN,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetBrushCards,sheetBrushFor,sheetBrushHeld,sheetDegName,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};

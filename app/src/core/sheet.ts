@@ -11,8 +11,9 @@ import { localStorage } from './storage';
 import { emit, channel } from './store';
 import { audio, getAc, tone, toneNow, master, loadBank, click, SAMPLED, BANK } from './audio';
 import { S, V, stopAll } from './controller';
+import { smBStaff } from './svg';
 
-const { sheetRead, sheetTimeline, sheetLessonSteps, sheetQuiz, sheetNoteName, sheetJudge, sheetHarmony, sheetArrange, sheetTricky, makeShift, makeKey, noteName } = E;
+const { sheetRead, sheetTimeline, sheetLessonSteps, sheetQuiz, sheetNoteName, sheetJudge, sheetHarmony, sheetArrange, sheetTricky, sheetBrushFor, sheetBrushCards, sheetBrushHeld, SHEET_BRUSH, pcName, makeShift, makeKey, noteName } = E;
 
 export type Act = { id: string; label: string; primary?: boolean };
 export const SM: any = {
@@ -23,6 +24,9 @@ export const SM: any = {
   playing: false, b0: 0, a0: 0, ni: 0, ck: 0, bus: null, timer: null, own: new Set<number>(), silent: false, click: false, onEnd: null, tried: false,
   /* lesson settings, the lesson itself, and what the lesson panel shows */
   bars: 4, goal: 3, apart: true, L: null,
+  /* a brush-up round, and what its panel shows */
+  B: null as any, bv: { where: '', art: '', sym: '', rn: '', msg: '', quiz: null as string[] | null, acts: [] as Act[], quit: '' },
+  lbrush: [] as { id: string; label: string }[],
   lv: { where: '', steps: [] as string[], cur: 0, msg: '', quiz: null as string[] | null, acts: [] as Act[], dots: '', tempoRow: true, bpm: 0, click: true },
   marks: { section: [] as number[], ring: null as any, missed: [] as any[] },
 };
@@ -46,7 +50,7 @@ export async function smPick() {
   await smLoad(u8, file.name || 'Sheet music', file.uri, true);
 }
 export async function smLoad(data: Uint8Array, name: string, uri: string, keep: boolean) {
-  smLQuit(); smStop(); SM.score = null; SM.tl = null; SM.imgs = []; SM.chords = []; SM.busy = true;
+  SM.B = null; smLQuit(); smStop(); SM.score = null; SM.tl = null; SM.imgs = []; SM.chords = []; SM.busy = true;
   smStatus('Reading ' + name + '…');
   /* let the message show before the reading starts */
   await new Promise(r => setTimeout(r, 30));
@@ -243,7 +247,7 @@ export function sheetOpen(on: boolean) {
   emit();
 }
 /* a key from the piano while this screen is open: it sounds and lights, and a lesson hears it */
-export function smNoteOn(midi: number, vel?: number) { smOwn(midi, true); tone(midi, 0, 1.4, vel || .6); smLNote(midi); smGateKey(midi); }
+export function smNoteOn(midi: number, vel?: number) { smOwn(midi, true); tone(midi, 0, 1.4, vel || .6); if (SM.B) smBNote(midi); else { smLNote(midi); smGateKey(midi); } }
 export function smNoteOff(midi: number) { smOwn(midi, false); }
 
 /* ---------- sheet music practice tools ----------
@@ -333,6 +337,7 @@ export function smToolsView() {
   return {
     keys: Array.from({ length: 12 }, (_, i) => i - 6).map(v => ({ value: v, label: (v ? (v > 0 ? '+' : '−') + Math.abs(v) + ' · ' : 'As written · ') + makeShift(base, v).label })),
     nobody: !Object.values(o.mine).some(Boolean),
+    brush: smBTopics().map((k: string) => ({ id: k, label: SHEET_BRUSH[k].name })),
     cells: smTrickyAll().map((c: any) => ({ from: c.from, label: (c.count > 1 ? 'Bars ' + (c.from + 1) + '–' + (c.from + c.count) : 'Bar ' + (c.from + 1)) + ' · ' + c.why.join(', ') + (box[c.from] ? ' · ' + '✓'.repeat(Math.min(3, box[c.from])) : '') })),
   };
 }
@@ -374,7 +379,7 @@ function smLSave() { try { const L = SM.L; if (L && L.kind !== 'tricky') localSt
 export function smLSet(k: 'bars' | 'goal' | 'apart' | 'layers', v: any) { SM[k] = v; emit(); }
 export function smLStart(kind?: string) {
   if (!SM.score) return;
-  smStop();
+  smStop(); SM.B = null;
   const bars = SM.bars, apart = SM.apart, layers = !!SM.layers;
   const tricky = kind === 'tricky' ? smTrickyCells() : null;
   if (tricky && !tricky.length) { smStatus('Nothing in this piece stands out as tricky. Try the whole-piece lesson.'); return; }
@@ -399,7 +404,7 @@ const smLStep = () => SM.L.steps[SM.L.si];
 function smLSection() {
   const L = SM.L, st = smLStep();
   SM.onEnd = null; smStop();
-  L.phase = 'listen'; L.streak = 0; L.fails = 0; L.heard = false; L.res = null; L.quiz = null; L.note = '';
+  L.phase = 'listen'; L.streak = 0; L.fails = 0; L.misses = 0; L.heard = false; L.res = null; L.quiz = null; L.note = '';
   SM.mute = st.hand === 'right' ? { 1: true } : st.hand === 'left' ? { 0: true } : {};
   SM.tl = smArr(sheetTimeline(SM.score, false, Array.from({ length: st.count }, (_, i) => st.from + i)), st.layer);
   SM.silent = false; SM.bpm = L.bpm;
@@ -461,6 +466,10 @@ function smLShow() {
     if (!SM.playing && !(r && r.clean && L.streak >= L.goal)) btn('advance', last ? 'Finish anyway' : 'Skip ahead');
   }
   if (L.si > 0 && !SM.playing) btn('back', 'Go back');
+  /* struggling: offer the refresher that fits, as a button beside the others */
+  const nudge = smLNudge();
+  if (nudge && !SM.playing) { msg += ' ' + nudge.why; acts.splice(1, 0, { id: 'brush:' + nudge.topic, label: 'Brush up: ' + SHEET_BRUSH[nudge.topic].name }); }
+  SM.lbrush = smBTopics().map((k: string) => ({ id: k, label: SHEET_BRUSH[k].name }));
   SM.lv = {
     where: (L.kind === 'tricky' ? 'Tricky bars · ' : '') + bars + (layer || (sc.staves === 2 ? ' · ' + SML_HAND[st.hand] : '')) + (cell && cell.why.length ? ' · ' + cell.why.join(', ') : '') + '  (' + (L.si + 1) + ' of ' + L.steps.length + ')',
     steps: names, cur, msg, quiz, acts, bpm: L.bpm, click: L.click !== false, tempoRow: L.phase !== 'read',
@@ -468,8 +477,23 @@ function smLShow() {
   };
   emit();
 }
+/* which refresher to suggest when a step keeps going wrong: the clef of the misread notes, else what the step leans on */
+function smLNudge(): null | { topic: string; why: string } {
+  const L = SM.L; if (!L) return null;
+  if (L.phase === 'read' && (L.misses || 0) >= 2) {
+    const q = L.quiz && L.quiz[Math.min(L.qi, L.quiz.length - 1)], two = SM.score.staves >= 2;
+    const topic = two && q ? (q.note.staff === 0 ? 'treble' : 'bass') : smBTopics().find((k: string) => k === 'treble' || k === 'bass');
+    return topic ? { topic, why: 'Those slips add up. A minute on the ' + SHEET_BRUSH[topic].name.toLowerCase() + ' by itself can help.' } : null;
+  }
+  if (L.phase === 'play' && L.res && !L.res.clean && (L.fails || 0) >= 2) {
+    const topic = smBTopics()[0];
+    return topic ? { topic, why: 'If it is the reading that trips you up, a quick refresher on the ' + SHEET_BRUSH[topic].name.toLowerCase() + ' may help.' } : null;
+  }
+  return null;
+}
 export function smLAct(a: string) {
   const L = SM.L; if (!L) return;
+  if (a.startsWith('brush:')) { smBStart(a.slice(6)); return; }
   const st = smLStep();
   if (a === 'stop') { SM.onEnd = null; smStop(); smLShow(); return; }
   if (a === 'hear') {
@@ -541,10 +565,90 @@ export function smLAnswer(ans: string) {
     /* say why, when the slip is the key signature or an accidental, then bring the note round again */
     const plain = q.answer.length > 1 && ans === q.answer[0];
     L.note = 'That one is ' + q.answer + '.' + (plain ? ' The ' + (q.answer.includes('♭') ? 'flat' : 'sharp') + ' comes from the key signature or from earlier in the bar.' : '');
-    L.quiz.push(q); L.qi++;
+    L.quiz.push(q); L.qi++; L.misses = (L.misses || 0) + 1;
   }
   smLMarks(); smLShow();
 }
 
+/* ---------- brush up: a short refresher on one topic, away from the page ----------
+   Offered beside the lesson for what the current step leans on (the right hand's treble clef, the left hand's
+   bass clef, the chords under a skeleton, the voicings when the left hand plays shells), and from Practice tools. */
+export function smBTopics(): string[] {
+  const sc = SM.score; if (!sc) return [];
+  if (!SM.L) return sheetBrushFor(sc, { lh: SM.opt.lh, chords: SM.opt.chords });
+  const st = smLStep();
+  return sheetBrushFor(sc, { hand: st.hand, layer: st.layer, lh: SM.opt.lh, chords: SM.opt.chords });
+}
+export function smBStart(topic: string) {
+  const sc = SM.score; if (!sc || !SHEET_BRUSH[topic]) return;
+  SM.onEnd = null; smStop();
+  const st = SM.L ? smLStep() : null;
+  const cards = sheetBrushCards(sc, topic, { from: st ? st.from : 0, count: st ? st.count : sc.measures.length, harm: smHarm(), lh: SM.opt.lh }, Math.random);
+  if (!cards.length) { smStatus('No chords could be worked out ' + (st ? 'around these bars' : 'in this piece') + ', so there is nothing to brush up on there.'); return; }
+  SM.B = { topic, cards, qi: 0, n: cards.length, note: '', bad: new Set<string>() };
+  smBShow();
+}
+export function smBQuit() {
+  if (!SM.B) return;
+  SM.B = null;
+  if (SM.L) smLShow(); else emit();
+}
+function smBShow() {
+  const B = SM.B; if (!B) return;
+  const c = B.cards[B.qi], name = SHEET_BRUSH[B.topic].name, acts: Act[] = [];
+  let msg = '';
+  const bv: any = { where: 'Brush up · ' + name + (c ? '  (' + Math.min(B.qi + 1, B.cards.length) + ' of ' + B.cards.length + ')' : ''), art: '', sym: '', rn: '', quiz: null, quit: SM.L ? 'Back to the lesson' : 'Back to the music' };
+  if (c) {
+    if (c.type === 'note' || c.type === 'keysig') bv.art = smBStaff(c);
+    else { bv.sym = c.type === 'voicing' && c.as ? c.as : c.sym; bv.rn = c.rn ? c.rn + ' in ' + c.key : ''; }
+    msg = (B.note ? B.note + ' ' : '') + (B.qi === 0 && !B.note ? SHEET_BRUSH[B.topic].about + ' ' : '') + c.prompt;
+    bv.quiz = c.options;
+    if (c.type !== 'keysig' && c.type !== 'note') acts.push({ id: 'hear', label: 'Hear it' });
+    acts.push({ id: 'skip', label: 'Skip' });
+  } else {
+    const first = B.n - B.bad.size;
+    msg = (B.note ? B.note + ' ' : '') + first + ' of ' + B.n + ' right first time.' + (B.bad.size ? ' The ones that slipped: ' + [...B.bad].join(', ') + '.' : ' That one is solid.');
+    acts.push({ id: 'again', label: 'Another round', primary: !!B.bad.size }, { id: 'done', label: bv.quit, primary: !B.bad.size });
+  }
+  bv.msg = msg; bv.acts = acts; SM.bv = bv;
+  emit();
+}
+function smBSound(c: any) {
+  const notes = c.type === 'note' ? [c.midi] : c.midis || [];
+  notes.forEach((m: number, i: number) => tone(m, c.type === 'voicing' ? 0 : i * .06, 1.2, .55));
+}
+export function smBAnswer(ans: string) {
+  const B = SM.B, c = B && B.cards[B.qi]; if (!c) return;
+  const label = c.type === 'note' || c.type === 'keysig' ? c.answer : (c.as || c.sym);
+  if (ans === c.answer) { B.note = 'Yes, ' + c.answer + '.' + (c.after ? ' ' + c.after : ''); smBSound(c); B.qi++; }
+  else if (ans === 'octave') { B.note = 'Right name, wrong octave: find the ' + c.answer + ' that sits where the staff shows it.'; }
+  else {
+    const sig = c.type === 'note' && c.answer.length > 1 && ans === c.answer[0];
+    B.note = (c.type === 'chord' || c.type === 'voicing' ? label + ' is ' + c.answer + '.' : 'That one is ' + c.answer + '.') + (sig ? ' The ' + (c.answer.includes('♭') ? 'flat' : 'sharp') + ' comes from the key signature.' : '') + (c.after ? ' ' + c.after : '') + ' It comes round again.';
+    B.bad.add(label); smBSound(c);
+    /* bring it back a couple of cards later, not straight away */
+    B.cards.splice(Math.min(B.cards.length, B.qi + 3), 0, c); B.qi++;
+  }
+  smBShow();
+}
+/* a key from the piano: the note itself, or a chord once enough keys are down */
+function smBNote(midi: number) {
+  const B = SM.B, c = B && B.cards[B.qi]; if (!c || c.type === 'keysig') return;
+  if (c.type === 'note') { smBAnswer(midi === c.midi ? c.answer : midi % 12 === c.midi % 12 ? 'octave' : 'key ' + midi); return; }
+  const held = [...SM.own] as number[], r = sheetBrushHeld(c, held);
+  if (r === 'yes') smBAnswer(c.answer);
+  else if (r === 'no' && held.length >= c.pcs.length) {
+    B.note = 'Not quite: that is ' + held.sort((a, b) => a - b).map(m => pcName(m, { flats: /♭/.test(c.answer) })).join(' ') + '. Let go and try again, or pick from the list.';
+    B.bad.add(c.as || c.sym); smBShow();
+  }
+}
+export function smBAct(a: string) {
+  const B = SM.B; if (!B) return;
+  if (a === 'hear') { smBSound(B.cards[B.qi]); return; }
+  if (a === 'skip') { B.note = ''; B.qi++; smBShow(); return; }
+  if (a === 'again') { smBStart(B.topic); return; }
+  if (a === 'done') smBQuit();
+}
+
 /* only in the desktop-browser build used to look at the screens: lets a test play notes as a piano would */
-if (Platform.OS === 'web') (globalThis as any).__sheet = { SM, smNoteOn, smNoteOff, smBeat, getAc, smLNotes, smTool, smToolsView, smCur };
+if (Platform.OS === 'web') (globalThis as any).__sheet = { SM, smNoteOn, smNoteOff, smBeat, getAc, smLNotes, smTool, smToolsView, smCur, smBStart, smBAnswer, smBQuit, smLAct, smLAnswer, smLStart };

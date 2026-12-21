@@ -358,6 +358,13 @@ h2.tview{font-size:1.5rem}
 #smLSteps .chip.done{border-color:var(--rh);color:var(--rh)}
 #smLQuiz .btn{min-width:64px;min-height:46px;font:600 1.1rem var(--mono)}
 #smLDots{font-size:1.1rem;letter-spacing:3px;color:var(--rh)}
+#smBrush{position:sticky;top:8px;z-index:6;padding:12px 14px;gap:10px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+#smBrush h3{font:700 1.05rem var(--display);margin:0}
+#smBMsg{margin:0;font-size:.98rem}
+#smBQuiz .btn{min-width:64px;min-height:46px;font:600 1.1rem var(--mono)}
+.smbstaff{display:block;width:240px;max-width:100%;height:auto}
+.smbsym{font:700 2rem var(--display);color:var(--accent)}
+.smbsym small{display:block;font:600 .85rem var(--mono);color:var(--muted)}
 .smpage{container-type:inline-size}
 .smpage .smch{display:block;transform:translate(-2px,-100%);font:700 calc(var(--s)*100cqw)/1.1 var(--mono);color:#8a3300;background:rgba(255,255,255,.7);padding:0 .25em;border-radius:3px;white-space:nowrap;z-index:1}
 .smpage .smch small{display:block;font-weight:600;font-size:.82em;color:#3558d6}
@@ -822,7 +829,7 @@ h2.tview{font-size:1.5rem}
   </section>
   <section class="panel" id="smTools" aria-label="Practice tools" hidden>
     <details id="smToolsBox">
-    <summary class="smth">Practice tools <span class="small">simplify · play one hand · other keys · chords · read ahead · tricky bars</span></summary>
+    <summary class="smth">Practice tools <span class="small">simplify · play one hand · other keys · chords · read ahead · tricky bars · brush up</span></summary>
     <div class="smtgrid">
       <div class="smt">
         <b>Simplify</b>
@@ -851,6 +858,11 @@ h2.tview{font-size:1.5rem}
         <select id="smAhead"><option value="0">Off</option><option value="1">Hide the bar being played</option><option value="2">Hide that bar and the next</option></select>
         <p class="small">While it plays, the bar you are on is covered, so your eyes have to stay ahead of your hands.</p>
       </div>
+      <div class="smt">
+        <b>Brush up</b>
+        <div class="row" id="smBrushList"></div>
+        <p class="small">A minute on one skill away from the page: the clefs, the key signature, or the chords and voicings in this piece.</p>
+      </div>
       <div class="smt wide" id="smTrickyWrap">
         <b>Tricky bars</b>
         <div class="row"><button class="btn primary" id="smTrickyBtn" type="button">Drill the tricky bars</button><span class="small">Two bars at a time, hardest first. The ones that take longest come round first next time.</span></div>
@@ -868,6 +880,7 @@ h2.tview{font-size:1.5rem}
     <p id="smLMsg" role="status"></p>
     <div class="row" id="smLQuiz" hidden></div>
     <div class="row" id="smLActs"></div>
+    <div class="row small" id="smLBrush" hidden><span>Rusty? Brush up on</span><span class="row" id="smLBrushList"></span></div>
     <div class="row small" id="smLTempoRow">
       <span>Tempo</span>
       <button class="btn" id="smLSlow" type="button" aria-label="Slower">−</button>
@@ -876,6 +889,16 @@ h2.tview{font-size:1.5rem}
       <label class="row"><input type="checkbox" id="smLClick" checked> Metronome</label>
       <span id="smLDots" aria-hidden="true"></span>
     </div>
+  </section>
+  <section class="panel" id="smBrush" aria-label="Brush up" hidden>
+    <div class="row spread">
+      <h3 id="smBWhere"></h3>
+      <button class="btn" id="smBQuit" type="button">Back to the music</button>
+    </div>
+    <div id="smBArt"></div>
+    <p id="smBMsg" role="status"></p>
+    <div class="row" id="smBQuiz"></div>
+    <div class="row" id="smBActs"></div>
   </section>
   <div id="smPages"></div>
   <div id="smKb" hidden></div>
@@ -3663,7 +3686,135 @@ function sheetTricky(score){
       cells.push(Object.assign(c,{why:[...new Set([].concat(per[c.from].why,per[c.from+1]&&c.count>1?per[c.from+1].why:[]))]}));});
   return {per,cells};
 }
-if(typeof module!=='undefined')module.exports={sheetHarmony,sheetArrange,sheetTricky,sheetRoman,sheetKey,sheetLhVoicing,sheetNoteName,sheetLessonSteps,sheetQuiz,sheetJudge,sheetExtract,sheetRead,sheetOrder,sheetTimeline,sheetSym,KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillTonics,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
+/* ---------- brush up: short refreshers on one topic, away from the page ----------
+   Reading a piece leans on several skills at once. When one has gone rusty (the bass clef, a key signature,
+   what notes make a chord) it is quicker to drill it alone for a minute than to fight it inside the music.
+   Each round is built from the section being learned where it can be, so the refresher is about this piece. */
+const SHEET_BRUSH={
+  treble:{name:'Treble clef',about:'Name notes on the treble staff: the right hand’s notes from this music, then others around them.'},
+  bass:{name:'Bass clef',about:'Name notes on the bass staff: the left hand’s notes from this music, then others around them.'},
+  keysig:{name:'Key signature',about:'Which key a signature means, and which notes it changes.'},
+  chords:{name:'Chords',about:'The chords in this music: play each one, or pick its notes.'},
+  voicing:{name:'Voicings',about:'The left-hand voicing of each chord in this music: play it, or pick its notes from the bottom up.'}
+};
+const SHEET_SIG_MAJ={'-7':'C♭','-6':'G♭','-5':'D♭','-4':'A♭','-3':'E♭','-2':'B♭','-1':'F','0':'C','1':'G','2':'D','3':'A','4':'E','5':'B','6':'F♯','7':'C♯'};
+const SHEET_SIG_MIN={'-7':'A♭','-6':'E♭','-5':'B♭','-4':'F','-3':'C','-2':'G','-1':'D','0':'A','1':'E','2':'B','3':'F♯','4':'C♯','5':'G♯','6':'D♯','7':'A♯'};
+/* each chord quality as [half steps above the root, which degree it is] */
+const SHEET_BQ={maj:[[0,1],[4,3],[7,5]],min:[[0,1],[3,3],[7,5]],dim:[[0,1],[3,3],[6,5]],aug:[[0,1],[4,3],[8,5]],sus4:[[0,1],[5,4],[7,5]],
+  maj7:[[0,1],[4,3],[7,5],[11,7]],min7:[[0,1],[3,3],[7,5],[10,7]],dom7:[[0,1],[4,3],[7,5],[10,7]],hdim:[[0,1],[3,3],[6,5],[10,7]],dim7:[[0,1],[3,3],[6,5],[9,7]]};
+const SHEET_ACC={'-2':'𝄫','-1':'♭','0':'','1':'♯','2':'𝄪'};
+/* the letter a degree falls on above a root name, with the sharp or flat it needs */
+function sheetDegName(root,rootName,semi,deg){
+  const L=LETTERS[(LETTERS.indexOf(rootName[0])+deg-1)%7],a=mod(mod(root+semi,12)-LETTER_PC[L]+6,12)-6;
+  return L+(SHEET_ACC[a]!=null?SHEET_ACC[a]:'');
+}
+/* which refreshers fit what is being worked on. ctx: hand ('right', 'left' or 'both'), layer ('skel' or 'outline'),
+   lh (the left hand setting: 'root', 'shell', 'rootless'...), chords (chords shown on the page: anything but 'off').
+   Without a lesson the list is every topic, the ones that fit the settings first. */
+function sheetBrushFor(score,ctx){
+  ctx=ctx||{};
+  const two=score.staves>=2,out=[],add=k=>{if(!out.includes(k))out.push(k);};
+  const lowOne=!two&&(()=>{const ds=score.measures.flatMap(m=>m.notes.map(n=>n.d));return ds.length&&ds.reduce((s,d)=>s+d,0)/ds.length<27;})();
+  if(['shell','rootless'].includes(ctx.lh))add('voicing');
+  if(ctx.layer||ctx.lh==='root'||(ctx.chords&&ctx.chords!=='off'))add('chords');
+  if(!two)add(lowOne?'bass':'treble');
+  else if(ctx.hand==='right')add('treble');
+  else if(ctx.hand==='left')add('bass');
+  else if(ctx.hand==='both'){add('treble');add('bass');}
+  if(ctx.hand&&score.measures.some(m=>m.fifths))add('keysig');
+  if(!ctx.hand)['treble','bass','keysig','chords','voicing'].forEach(add);
+  return out;
+}
+/* A round of cards on one topic. o: from and count (the bars being learned; the whole piece when left out),
+   harm (sheetHarmony's answer, for chords and voicings), lh (the voicing kind), max cards. rand gives 0 to 1.
+   Every card has a prompt, the answer and four options to tap; a note card also takes the key from the piano,
+   a chord or voicing card takes the chord itself. Wrong options are the slips a player really makes. */
+function sheetBrushCards(score,topic,o,rand){
+  o=o||{};rand=rand||Math.random;
+  const max=o.max||8,M=score.measures,from=o.from||0,count=o.count||M.length;
+  const near=M.slice(from,from+count),fifths=Math.max(-7,Math.min(7,(near[0]||M[0]||{}).fifths||0));
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+  if(topic==='treble'||topic==='bass'){
+    const g=topic==='treble',lo=g?26:13,hi=g?42:30,staff=score.staves>=2?(g?0:score.staves-1):0;
+    const sig=d=>{const l=mod(d,7),f=fifths;return f>0&&'FCGDAEB'.slice(0,f).includes(LETTERS[l])?1:f<0&&'BEADGCF'.slice(0,-f).includes(LETTERS[l])?-1:0;};
+    const pitch=(d,a)=>12*(Math.floor(d/7)+1)+SHEET_STEP[mod(d,7)]+a;
+    /* the music's own notes first (as written, so the page and the card agree), then others to fill the range */
+    const own=[],seen=new Set();
+    near.forEach(m=>m.notes.forEach(n=>{if(n.staff===staff&&!n.tied&&n.d>=lo&&n.d<=hi&&!seen.has(n.d+'_'+n.midi)){seen.add(n.d+'_'+n.midi);own.push({d:n.d,midi:n.midi,staff,fifths:m.fifths||0});}}));
+    const pool=shuffle(own).slice(0,Math.ceil(max*.6));
+    for(let tries=0;pool.length<max&&tries<200;tries++){
+      /* mostly on the staff, sometimes a ledger line or two out */
+      const d=rand()<.75?(g?30:18)+Math.floor(rand()*9):lo+Math.floor(rand()*(hi-lo+1));
+      if(pool.some(p=>p.d===d))continue;
+      pool.push({d,midi:pitch(d,sig(d)),staff,fifths});
+    }
+    return sheetQuiz(shuffle(pool).map((p,i)=>Object.assign(p,{t:i})),max,rand).map(q=>({type:'note',clef:g?'g':'f',fifths:q.note.fifths,d:q.note.d,midi:q.note.midi,
+      prompt:'Which note is this? Tap its name, or play it on your piano.',answer:q.answer,options:q.options}));
+  }
+  if(topic==='keysig'){
+    const cards=[],names=f=>SHEET_SIG_MAJ[f]+' major';
+    const accs=f=>f>0?'FCGDAEB'.slice(0,f).split('').map(l=>l+'♯'):f<0?'BEADGCF'.slice(0,-f).split('').map(l=>l+'♭'):[];
+    const opts=(f,fmt,others)=>{const s=[fmt(f)];others.forEach(x=>{if(s.length<4&&x>=-7&&x<=7&&!s.includes(fmt(x)))s.push(fmt(x));});return shuffle(s);};
+    /* the music's own signature, both ways round, then its neighbours on the circle */
+    const sigs=[fifths];[1,-1,2,-2,3,-3,4,-4].forEach(k=>{const f=fifths+k;if(f>=-6&&f<=6&&sigs.length<Math.max(2,max-2))sigs.push(f);});
+    const mixed=[sigs[0]].concat(shuffle(sigs.slice(1)));
+    mixed.forEach((f,i)=>{
+      cards.push({type:'keysig',clef:'g',fifths:f,prompt:'Which major key has this key signature?',answer:names(f),
+        /* the near misses: one sharp or flat out, or sharps read as flats */
+        options:opts(f,names,[f+1,f-1,-f,f+2,f-2]),after:'Its relative minor is '+SHEET_SIG_MIN[f]+' minor.',own:i===0});
+      if(i===0&&f){
+        const fmt=x=>accs(x).join(' ')||'None';
+        cards.push({type:'keysig',clef:'g',fifths:f,prompt:'Which notes does this key signature change?',answer:fmt(f),options:opts(f,fmt,[f+1,f-1,-f,f+2]),own:true});
+      }
+    });
+    return cards.slice(0,max);
+  }
+  if(topic==='chords'||topic==='voicing'){
+    const harm=o.harm;if(!harm)return [];
+    const kind=['shell','rootless'].includes(o.lh)?o.lh:'shell';
+    const inRange=c=>c.m>=from&&c.m<from+count;
+    const list=[],seen=new Set(),take=c=>{const k=c.sym;if(seen.has(k)||!SHEET_BQ[c.q])return;seen.add(k);list.push(c);};
+    harm.chords.filter(inRange).forEach(take);
+    /* too few in the section: bring in the piece's other chords, nearest first */
+    harm.chords.filter(c=>!inRange(c)).sort((a,b)=>Math.abs(a.m-from)-Math.abs(b.m-from)).forEach(c=>{if(list.length<Math.min(max,4))take(c);});
+    let prev=null;
+    return list.slice(0,max).map(c=>{
+      const key=harm.keys[c.m]||harm.key,rootName=spellRoot(c.root,key),iv=SHEET_BQ[c.q];
+      const name=(set)=>set.map(([s,d])=>sheetDegName(c.root,rootName,s,d));
+      /* change one note a half step and keep its letter: a major 3rd for a minor one, the wrong 7th, the 5th moved */
+      const slips=set=>[[3,4],[4,3],[11,10],[10,11],[7,6],[6,7],[9,10],[2,1],[8,7],[7,8]].map(([a,b])=>set.some(([s])=>s===a)&&!set.some(([s])=>s===b)?set.map(([s,d])=>[s===a?b:s,d]):null).filter(Boolean);
+      const opts=(set)=>{const right=name(set).join(' '),out=[right];slips(set).forEach(x=>{const t=name(x).join(' ');if(out.length<4&&!out.includes(t))out.push(t);});return {answer:right,options:shuffle(out)};};
+      const label=c.sym+(c.rn?' ('+c.rn+' in '+key.label+')':'');
+      if(topic==='chords'){
+        const r=opts(iv);
+        return Object.assign({type:'chord',sym:c.sym,rn:c.rn,key:key.label,root:c.root,q:c.q,pcs:iv.map(([s])=>mod(c.root+s,12)),
+          midis:iv.map(([s])=>60+mod(c.root-60,12)+s),prompt:'Play '+label+', in any inversion, or pick its notes.'},r);
+      }
+      const v=sheetLhVoicing(c,kind,prev);prev=v;
+      /* which degree each note of the voicing is, from the bottom up */
+      const deg=s=>({0:1,1:9,2:9,3:3,4:3,5:4,6:5,7:5,8:c.q==='aug'?5:13,9:c.q==='dim7'?7:13,10:7,11:7})[s];
+      const set=v.map(n=>[mod(n-c.root,12),deg(mod(n-c.root,12))]);
+      const r=opts(set),has=x=>set.some(([q])=>q===x);
+      /* the chord the voicing makes: a triad on the page comes out as its 7th or 9th chord */
+      const dom=c.q==='dom7'||/^V/.test(c.rn||'');
+      const as=rootName+(kind==='rootless'&&has(2)?(has(10)&&has(4)?'9':has(11)?'maj9':'m9'):dom?'7':c.q==='dim7'?'°7':['dim','hdim'].includes(c.q)?'ø7':['min','min7'].includes(c.q)?'m7':'maj7'),
+        label2=c.sym+(as&&as!==c.sym?' (as '+as+')':'')+(c.rn?', '+c.rn+' in '+key.label:'');
+      return Object.assign({type:'voicing',kind,sym:c.sym,as,rn:c.rn,key:key.label,root:c.root,q:c.q,pcs:v.map(n=>mod(n,12)),midis:v,low:mod(v[0],12),
+        prompt:'Play the '+(kind==='rootless'?'rootless voicing':'left-hand shell')+' for '+label2+', or pick its notes from the bottom up.'},r);
+    });
+  }
+  return [];
+}
+/* is a chord held on the piano the card's chord? notes: the keys down. A chord card takes any inversion and
+   doubling; a voicing card also wants its own bottom note. Returns 'yes', 'no' or 'wait' (not enough keys yet). */
+function sheetBrushHeld(card,notes){
+  const pcs=[...new Set(notes.map(n=>mod(n,12)))],want=[...new Set(card.pcs)];
+  if(pcs.length<want.length)return pcs.every(p=>want.includes(p))?'wait':'no';
+  const same=pcs.length===want.length&&want.every(p=>pcs.includes(p));
+  if(!same)return 'no';
+  return card.type==='voicing'&&mod(Math.min(...notes),12)!==card.low?'no':'yes';
+}
+if(typeof module!=='undefined')module.exports={sheetBrushFor,sheetBrushCards,sheetBrushHeld,sheetDegName,SHEET_BRUSH,sheetHarmony,sheetArrange,sheetTricky,sheetRoman,sheetKey,sheetLhVoicing,sheetNoteName,sheetLessonSteps,sheetQuiz,sheetJudge,sheetExtract,sheetRead,sheetOrder,sheetTimeline,sheetSym,KEY_PATHS,KEY_PATH_ORDER,FLASH,flashDecks,flashKeys,flashCard,keySigOf,nameNudge,nameRespell,leadVoicings,keyChord,chainVoicing,rootlessVoicing,chordOf,drillSeqFeed,drillKept,drillShapeFeed,drillEarFeed,drillTimeFeed,PROGS,LH_PATTERNS,ROOTLESS,SEVENTHS,SHELLS,shellVoicing,drillShellFeed,drillEase,MASTERY,drillProblems,drillWeakest,focusStart,focusNext,drillScore,drillLearn,drillMastery,drillLevel,drillPace,drillWeights,drillPick,DRILLS,TRIADS,DRILL_ORDERS,drillSpell,drillKeys,drillQuals,drillTonics,drillItem,drillStart,drillFeed,drillChordFeed,drillSetFeed,drillNext,metroTake,quantize,TEACH,teachSteps,LESSON_251,LESSON_IV,LESSON_ZAN,LESSONS,invNotes,chordPart,partNotes,parseMidi,rateParts,songInput,chordAt,skyline,analyze,GENRES,STRATEGIES,HARMONY,noteName,makeKey,pitchOf,decimate,notesFromFrames,hzToMidi,splitDur,quantize,keySig,spell,spellChord,fingering,cleanMelody,detectMeter};
 </script>
 
 <script>
@@ -3908,7 +4059,7 @@ function dropDemo(){S.demo=false;if(S.song){S.song=null;songUi();}if(S.demoKey){
 /* note capture */
 function noteOn(midi,vel,src){
   if(XP.open){xNoteOn(midi,vel||.7);return;}   /* explore plays its own sound and never records */
-  if(SM.open){smOwn(midi,true);tone(midi,0,1.4,vel||.6);smLNote(midi);smGateKey(midi);return;}   /* play along with the sheet; nothing is recorded */
+  if(SM.open){smOwn(midi,true);tone(midi,0,1.4,vel||.6);if(SM.B)smBNote(midi);else{smLNote(midi);smGateKey(midi);}return;}   /* play along with the sheet; nothing is recorded */
   if(DR.open){lightKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);drillNote(midi,true);return;}   /* drills listen, they never record */
   if(TM.open&&!TM.rec){lightKey(midi,true);teachKey(midi,true);if(S.monitor)tone(midi,0,1.4,vel||.6);return;}   /* teaching mode only records while its Record button is on */
   if(S.demo){S.notes=[];dropDemo();S.pins={};}
@@ -6068,7 +6219,7 @@ function exploreInit(){
 
 /* ---------- sheet music: open a PDF, read its notation, play it with the page following along ---------- */
 const PDFJS='https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/legacy/build/';
-const SM={open:false,score:null,tl:null,doc:null,bpm:80,follow:true,mute:{},harm:null,gate:null,opt:smOptLoad(),playing:false,b0:0,a0:0,ni:0,bus:null,timer:null,raf:0,own:new Set(),lit:'',mark:-1,row:''};
+const SM={open:false,score:null,tl:null,doc:null,bpm:80,follow:true,mute:{},harm:null,gate:null,opt:smOptLoad(),playing:false,b0:0,a0:0,ni:0,bus:null,timer:null,raf:0,own:new Set(),lit:'',mark:-1,row:'',B:null};
 let smLib=null;
 async function smPdfjs(){
   if(!smLib){const lib=await import(PDFJS+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.mjs';smLib=lib;}
@@ -6076,7 +6227,7 @@ async function smPdfjs(){
 }
 function smStatus(t,warn){const el=$('smStatus');el.hidden=!t;el.textContent=t||'';el.classList.toggle('warn',!!warn);}
 async function smLoad(data,name,keep){
-  smLQuit();smStop();SM.score=null;SM.tl=null;$('smBar').hidden=true;$('smOpts').hidden=true;$('smTools').hidden=true;$('smKb').hidden=true;$('smPages').innerHTML='';
+  SM.B=null;$('smBrush').hidden=true;smLQuit();smStop();SM.score=null;SM.tl=null;$('smBar').hidden=true;$('smOpts').hidden=true;$('smTools').hidden=true;$('smKb').hidden=true;$('smPages').innerHTML='';
   smStatus('Reading '+name+'…');
   let lib,doc;
   try{lib=await smPdfjs();}catch(e){smStatus('The PDF reader could not be downloaded. Check the connection and try again.',true);return;}
@@ -6137,7 +6288,7 @@ function smKbBuild(){
 }
 function smUi(){
   const sc=SM.score;if(!sc)return;
-  $('smBar').hidden=!!SM.L;$('smOpts').hidden=false;$('smPlayOpts').hidden=!!SM.L;$('smTeachRow').hidden=!!SM.L;$('smTeach').hidden=!SM.L;
+  $('smBar').hidden=!!SM.L||!!SM.B;$('smOpts').hidden=false;$('smPlayOpts').hidden=!!SM.L;$('smTeachRow').hidden=!!SM.L;$('smTeach').hidden=!SM.L||!!SM.B;
   $('smLApartWrap').hidden=sc.staves!==2;
   $('smPlay').textContent=SM.playing?'Pause':'Play';
   $('smTempo').value=SM.bpm;$('smTempoOut').textContent=SM.bpm+' bpm';
@@ -6376,6 +6527,7 @@ function smToolsUi(names){
   $('smKey').innerHTML=Array.from({length:12},(_,i)=>i-6).map(v=>'<option value="'+v+'"'+(v===o.shift?' selected':'')+'>'+(v?(v>0?'+':'−')+Math.abs(v)+' · ':'As written · ')+esc(makeShift(base,v).label)+'</option>').join('');
   $('smRoll').checked=o.roll;$('smChords').value=o.chords;$('smAhead').value=String(o.ahead);
   const box=smTrickyBoxes(),cells=(sc._tricky||(sc._tricky=sheetTricky(sc))).cells;
+  $('smBrushList').innerHTML=smBChips(smBTopics());
   $('smTrickyBtn').disabled=!cells.length;
   $('smTrickyList').innerHTML=cells.length?cells.map(c=>'<button class="chip" type="button" data-from="'+c.from+'" title="Go there">'+(c.count>1?'Bars '+(c.from+1)+'–'+(c.from+c.count):'Bar '+(c.from+1))+' · '+esc(c.why.join(', '))+(box[c.from]?' · '+'✓'.repeat(Math.min(3,box[c.from])):'')+'</button>').join(''):'<span class="small">Nothing here stands out as harder than the rest.</span>';
 }
@@ -6416,7 +6568,7 @@ const SML_HAND={right:'Right hand',left:'Left hand',both:'Both hands'};
 function smLSave(){try{const L=SM.L;if(L&&L.kind!=='tricky')localStorage.setItem('chordVoicer.sheetLesson',JSON.stringify({name:SM.name,bars:L.bars,apart:L.apart,layers:L.layers,si:L.si,bpm:L.bpm}));}catch(e){}}
 function smLStart(kind){
   if(!SM.score)return;
-  smStop();
+  smStop();SM.B=null;$('smBrush').hidden=true;
   const bars=+$('smLBars').value,apart=$('smLApart').checked,layers=$('smLLayers').checked;
   const tricky=kind==='tricky'?smTrickyCells():null;
   if(tricky&&!tricky.length){smStatus('Nothing in this piece stands out as tricky. Try the whole-piece lesson.');return;}
@@ -6440,7 +6592,7 @@ function smLStep(){return SM.L.steps[SM.L.si];}
 function smLSection(){
   const L=SM.L,st=smLStep();
   SM.onEnd=null;smStop();
-  L.phase='listen';L.streak=0;L.fails=0;L.heard=false;L.res=null;L.quiz=null;L.note='';
+  L.phase='listen';L.streak=0;L.fails=0;L.misses=0;L.heard=false;L.res=null;L.quiz=null;L.note='';
   SM.mute=st.hand==='right'?{1:true}:st.hand==='left'?{0:true}:{};
   SM.tl=smArr(sheetTimeline(SM.score,false,Array.from({length:st.count},(_,i)=>st.from+i)),st.layer);
   SM.silent=false;SM.bpm=L.bpm;
@@ -6514,7 +6666,26 @@ function smLShow(){
     if(!SM.playing&&!(r&&r.clean&&L.streak>=L.goal))acts.push(btn('advance',last?'Finish anyway':'Skip ahead'));
   }
   if(L.si>0&&!SM.playing)acts.push(btn('back','Go back'));
+  /* struggling: offer the refresher that fits, as a button beside the others */
+  const nudge=smLNudge();
+  if(nudge&&!SM.playing){msg+=' '+nudge.why;acts.splice(1,0,'<button class="btn" type="button" data-brush="'+nudge.topic+'">Brush up: '+esc(SHEET_BRUSH[nudge.topic].name)+'</button>');}
   $('smLMsg').textContent=msg;$('smLActs').innerHTML=acts.join('');
+  const topics=smBTopics();
+  $('smLBrush').hidden=!topics.length;$('smLBrushList').innerHTML=smBChips(topics);
+}
+/* which refresher to suggest when a step keeps going wrong: the clef of the misread notes, else what the step leans on */
+function smLNudge(){
+  const L=SM.L;if(!L)return null;
+  if(L.phase==='read'&&(L.misses||0)>=2){
+    const q=L.quiz&&L.quiz[Math.min(L.qi,L.quiz.length-1)],two=SM.score.staves>=2;
+    const topic=two&&q?(q.note.staff===0?'treble':'bass'):smBTopics().find(k=>k==='treble'||k==='bass');
+    return topic?{topic,why:'Those slips add up. A minute on the '+SHEET_BRUSH[topic].name.toLowerCase()+' by itself can help.'}:null;
+  }
+  if(L.phase==='play'&&L.res&&!L.res.clean&&(L.fails||0)>=2){
+    const topic=smBTopics()[0];
+    return topic?{topic,why:'If it is the reading that trips you up, a quick refresher on the '+SHEET_BRUSH[topic].name.toLowerCase()+' may help.'}:null;
+  }
+  return null;
 }
 function smLAct(a){
   const L=SM.L;if(!L)return;
@@ -6588,14 +6759,123 @@ function smLAnswer(ans){
     /* say why, when the slip is the key signature or an accidental, then bring the note round again */
     const plain=q.answer.length>1&&ans===q.answer[0];
     L.note='That one is '+q.answer+'.'+(plain?' The '+(q.answer.includes('♭')?'flat':'sharp')+' comes from the key signature or from earlier in the bar.':'');
-    L.quiz.push(q);L.qi++;
+    L.quiz.push(q);L.qi++;L.misses=(L.misses||0)+1;
   }
   smLMarks();smLShow();
 }
+/* ---------- brush up: a short refresher on one topic, away from the page ----------
+   Offered beside the lesson for what the current step leans on (the right hand's treble clef, the left hand's
+   bass clef, the chords under a skeleton, the voicings when the left hand plays shells), and from Practice tools. */
+function smBTopics(){
+  const sc=SM.score;if(!sc)return [];
+  if(!SM.L)return sheetBrushFor(sc,{lh:SM.opt.lh,chords:SM.opt.chords});
+  const st=smLStep();
+  return sheetBrushFor(sc,{hand:st.hand,layer:st.layer,lh:SM.opt.lh,chords:SM.opt.chords});
+}
+function smBStart(topic){
+  const sc=SM.score;if(!sc||!SHEET_BRUSH[topic])return;
+  SM.onEnd=null;smStop();
+  const st=SM.L?smLStep():null;
+  const cards=sheetBrushCards(sc,topic,{from:st?st.from:0,count:st?st.count:sc.measures.length,harm:smHarm(),lh:SM.opt.lh},Math.random);
+  if(!cards.length){smStatus('No chords could be worked out '+(st?'around these bars':'in this piece')+', so there is nothing to brush up on there.');return;}
+  SM.B={topic,cards,qi:0,n:cards.length,note:'',bad:new Set()};
+  smBShow();
+  $('smBrush').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function smBQuit(){
+  if(!SM.B)return;
+  SM.B=null;$('smBrush').hidden=true;
+  smUi();if(SM.L)smLShow();
+}
+/* one note, or a key signature alone, on a staff of its own */
+function smBStaff(c){
+  const g=c.clef==='g',bot=g?30:18,top=20,Y=s=>top+32-(s-bot)*4,f=c.fifths||0,n=Math.abs(f);
+  let s='';
+  for(let l=0;l<5;l++)s+=L(6,top+l*8,164,top+l*8,'sl');
+  s+=clefSvg(c.clef,11,top)+L(6,top,6,top+32,'bl')+L(164,top,164,top+32,'bl');
+  const order=f>0?[38,35,39,36,33,37,34]:[34,37,33,36,32,35,31];
+  for(let i=0;i<n;i++)s+=TX(40+i*7,Y(order[i]-(g?0:14))+(f>0?4.5:3.5),f>0?'♯':'♭','acc');
+  if(c.type==='note'){
+    const x=Math.max(96,52+n*7+30),d=c.d,l=((d%7)+7)%7,letter='CDEFGAB'[l];
+    const sig=f>0&&'FCGDAEB'.slice(0,f).includes(letter)?1:f<0&&'BEADGCF'.slice(0,-f).includes(letter)?-1:0;
+    const alt=c.midi-(12*(Math.floor(d/7)+1)+SHEET_STEP[l]);
+    for(let k=bot-2;k>=d;k-=2)s+=L(x-8,Y(k),x+8,Y(k),'lg');
+    for(let k=bot+10;k<=d;k+=2)s+=L(x-8,Y(k),x+8,Y(k),'lg');
+    if(alt!==sig)s+=TX(x-11,Y(d)+(alt<0?3.5:4.5),{'-2':'𝄫','-1':'♭','0':'♮','1':'♯','2':'𝄪'}[alt],'acc','middle');
+    s+='<ellipse class="hd c-ink" cx="'+x+'" cy="'+Y(d)+'" rx="4.6" ry="3.3" transform="rotate(-22 '+x+' '+Y(d)+')"/>';
+  }
+  return '<svg class="smbstaff" viewBox="0 0 170 78" role="img" aria-label="'+(c.type==='note'?'A note on the '+(g?'treble':'bass')+' staff':'A key signature')+'">'+s+'</svg>';
+}
+function smBShow(){
+  const B=SM.B;if(!B)return;
+  $('smBrush').hidden=false;smUi();
+  const c=B.cards[B.qi],name=SHEET_BRUSH[B.topic].name;
+  $('smBWhere').textContent='Brush up · '+name+(c?'  ('+Math.min(B.qi+1,B.cards.length)+' of '+B.cards.length+')':'');
+  $('smBQuit').textContent=SM.L?'Back to the lesson':'Back to the music';
+  const acts=[],btn=(id,label,primary)=>'<button class="btn'+(primary?' primary':'')+'" type="button" data-bact="'+id+'">'+label+'</button>';
+  let art='',msg='';
+  $('smBQuiz').hidden=!c;
+  if(c){
+    art=c.type==='note'||c.type==='keysig'?smBStaff(c):'<div class="smbsym">'+esc(c.type==='voicing'&&c.as?c.as:c.sym)+(c.rn?'<small>'+esc(c.rn+' in '+c.key)+'</small>':'')+'</div>';
+    msg=(B.note?B.note+' ':'')+(B.qi===0&&!B.note?SHEET_BRUSH[B.topic].about+' ':'')+c.prompt;
+    $('smBQuiz').innerHTML=c.options.map(o=>'<button class="btn" type="button" data-bans="'+esc(o)+'">'+esc(o)+'</button>').join('');
+    if(c.type!=='keysig'&&c.type!=='note')acts.push(btn('hear','Hear it'));
+    acts.push(btn('skip','Skip'));
+  }else{
+    const first=B.n-B.bad.size;
+    msg=(B.note?B.note+' ':'')+first+' of '+B.n+' right first time.'+(B.bad.size?' The ones that slipped: '+[...B.bad].join(', ')+'.':' That one is solid.');
+    acts.push(btn('again','Another round',!!B.bad.size),btn('done',SM.L?'Back to the lesson':'Back to the music',!B.bad.size));
+  }
+  $('smBArt').innerHTML=art;$('smBMsg').textContent=msg;$('smBActs').innerHTML=acts.join('');
+}
+function smBSound(c){
+  const notes=c.type==='note'?[c.midi]:c.midis||[];
+  notes.forEach((m,i)=>tone(m,c.type==='voicing'?0:i*.06,1.2,.55));
+}
+function smBAnswer(ans){
+  const B=SM.B,c=B&&B.cards[B.qi];if(!c)return;
+  const label=c.type==='note'||c.type==='keysig'?c.answer:(c.as||c.sym);
+  if(ans===c.answer){B.note='Yes, '+c.answer+'.'+(c.after?' '+c.after:'');smBSound(c);B.qi++;}
+  else if(ans==='octave'){B.note='Right name, wrong octave: find the '+c.answer+' that sits where the staff shows it.';}
+  else{
+    const sig=c.type==='note'&&c.answer.length>1&&ans===c.answer[0];
+    B.note=(c.type==='chord'||c.type==='voicing'?label+' is '+c.answer+'.':'That one is '+c.answer+'.')+(sig?' The '+(c.answer.includes('♭')?'flat':'sharp')+' comes from the key signature.':'')+(c.after?' '+c.after:'')+' It comes round again.';
+    B.bad.add(label);smBSound(c);
+    /* bring it back a couple of cards later, not straight away */
+    B.cards.splice(Math.min(B.cards.length,B.qi+3),0,c);B.qi++;
+  }
+  smBShow();
+}
+/* a key from the piano: the note itself, or a chord once enough keys are down */
+function smBNote(midi){
+  const B=SM.B,c=B&&B.cards[B.qi];if(!c||c.type==='keysig')return;
+  if(c.type==='note'){smBAnswer(midi===c.midi?c.answer:midi%12===c.midi%12?'octave':'key '+midi);return;}
+  const held=[...SM.own],r=sheetBrushHeld(c,held);
+  if(r==='yes')smBAnswer(c.answer);
+  else if(r==='no'&&held.length>=c.pcs.length){
+    B.note='Not quite: that is '+held.sort((a,b)=>a-b).map(m=>pcName(m,{flats:/♭/.test(c.answer)})).join(' ')+'. Let go and try again, or pick from the list.';
+    B.bad.add(c.as||c.sym);smBShow();
+  }
+}
+function smBAct(a){
+  const B=SM.B;if(!B)return;
+  if(a==='hear'){smBSound(B.cards[B.qi]);return;}
+  if(a==='skip'){B.note='';B.qi++;smBShow();return;}
+  if(a==='again'){smBStart(B.topic);return;}
+  if(a==='done')smBQuit();
+}
+function smBInit(){
+  $('smBQuit').onclick=smBQuit;
+  $('smBActs').onclick=e=>{const b=e.target.closest('[data-bact]');if(b)smBAct(b.dataset.bact);};
+  $('smBQuiz').onclick=e=>{const b=e.target.closest('[data-bans]');if(b)smBAnswer(b.dataset.bans);};
+  const pick=e=>{const b=e.target.closest('[data-brush]');if(b)smBStart(b.dataset.brush);};
+  $('smLBrush').onclick=pick;$('smBrushList').onclick=pick;
+}
+function smBChips(list){return list.map(k=>'<button class="chip" type="button" data-brush="'+k+'">'+esc(SHEET_BRUSH[k].name)+'</button>').join('');}
 function smLInit(){
   $('smTeachBtn').onclick=()=>smLStart('piece');
   $('smLQuit').onclick=smLQuit;
-  $('smLActs').onclick=e=>{const b=e.target.closest('[data-act]');if(b)smLAct(b.dataset.act);};
+  $('smLActs').onclick=e=>{const b=e.target.closest('[data-act]');if(b)smLAct(b.dataset.act);else{const k=e.target.closest('[data-brush]');if(k)smBStart(k.dataset.brush);}};
   $('smLQuiz').onclick=e=>{const b=e.target.closest('[data-ans]');if(b)smLAnswer(b.dataset.ans);};
   $('smLSlow').onclick=()=>smLTempo(-5);
   $('smLFast').onclick=()=>smLTempo(5);
@@ -6660,7 +6940,7 @@ function sheetInit(){
     smUi();
   };
   $('smPages').addEventListener('click',smTap);
-  smLInit();smToolsInit();
+  smLInit();smToolsInit();smBInit();
   document.addEventListener('keydown',e=>{
     if(!SM.open||!SM.tl||SM.L||e.key!==' '||e.repeat)return;
     const tag=(e.target.tagName||'').toLowerCase();if(tag==='input'||tag==='select'||tag==='button')return;

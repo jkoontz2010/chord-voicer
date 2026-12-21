@@ -5,7 +5,7 @@ import { F } from '../core/theme';
 import { useStore } from '../core/store';
 import * as C from '../core/controller';
 import * as M from '../core/sheet';
-import { Btn, Check, Chip, Grid, H2, Panel, Row, Seg, Select, Slider, T, useC } from './kit';
+import { Btn, Check, Chip, Grid, H2, Panel, Row, Seg, Select, Slider, T, Xml, useC } from './kit';
 import { useSafeAreaInsets } from './safe';
 import { MidiButtons, MidiStatus, Status, instOptions } from './Main';
 
@@ -104,6 +104,12 @@ function Lesson() {
       <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.body, fontSize: 15.7, lineHeight: 23, color: c.ink }}>{lv.msg}</Text>
       {lv.quiz ? <Row>{lv.quiz.map((o: string) => <Btn key={o} label={o} onPress={() => M.smLAnswer(o)} style={{ minWidth: 64, minHeight: 46 }} textStyle={{ fontFamily: F.monoMed, fontSize: 17.6 }} />)}</Row> : null}
       <Row>{lv.acts.map((a: M.Act) => <Btn key={a.id} label={a.label} primary={a.primary} onPress={() => M.smLAct(a.id)} />)}</Row>
+      {SM.lbrush.length ? (
+        <Row>
+          <T small>Rusty? Brush up on</T>
+          {SM.lbrush.map((b: any) => <Chip key={b.id} label={b.label} onPress={() => M.smBStart(b.id)} />)}
+        </Row>
+      ) : null}
       {lv.tempoRow ? (
         <Row>
           <T small>Tempo</T>
@@ -114,6 +120,28 @@ function Lesson() {
           {lv.dots ? <Text style={{ fontSize: 17.6, letterSpacing: 3, color: c.rh }}>{lv.dots}</Text> : null}
         </Row>
       ) : null}
+    </Panel>
+  );
+}
+/* a short refresher on one topic: the website's #smBrush */
+function Brush() {
+  const c = useC(), bv = SM.bv;
+  return (
+    <Panel style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 10 }}>
+      <Row spread>
+        <Text style={{ fontFamily: F.display, fontSize: 16.8, color: c.ink, flexShrink: 1 }}>{bv.where}</Text>
+        <Btn label={bv.quit} onPress={M.smBQuit} />
+      </Row>
+      {bv.art ? <Xml xml={bv.art} width={240} ratio={170 / 78} /> : null}
+      {bv.sym ? (
+        <View>
+          <Text style={{ fontFamily: F.display, fontSize: 32, color: c.accent }}>{bv.sym}</Text>
+          {bv.rn ? <Text style={{ fontFamily: F.monoMed, fontSize: 13.6, color: c.muted }}>{bv.rn}</Text> : null}
+        </View>
+      ) : null}
+      <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.body, fontSize: 15.7, lineHeight: 23, color: c.ink }}>{bv.msg}</Text>
+      {bv.quiz ? <Row>{bv.quiz.map((o: string) => <Btn key={o} label={o} onPress={() => M.smBAnswer(o)} style={{ minWidth: 64, minHeight: 46 }} textStyle={{ fontFamily: F.monoMed, fontSize: 17.6 }} />)}</Row> : null}
+      <Row>{bv.acts.map((a: M.Act) => <Btn key={a.id} label={a.label} primary={a.primary} onPress={() => M.smBAct(a.id)} />)}</Row>
     </Panel>
   );
 }
@@ -128,7 +156,7 @@ function Tools({ hands }: { hands: string[] }) {
     <Panel>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: SM.toolsOpen }} onPress={() => M.smTool('open', !SM.toolsOpen)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 }}>
         <Text style={{ fontFamily: F.display, fontSize: 16.8, color: c.ink }}>{SM.toolsOpen ? '▾' : '▸'} Practice tools</Text>
-        <T small>simplify · play one hand · other keys · chords · read ahead · tricky bars</T>
+        <T small>simplify · play one hand · other keys · chords · read ahead · tricky bars · brush up</T>
       </Pressable>
       {SM.toolsOpen ? (
         <Grid min={260} gap={18} rowGap={14}>
@@ -162,6 +190,10 @@ function Tools({ hands }: { hands: string[] }) {
           <Tool title="Read ahead">
             <Select value={+o.ahead} onChange={x => M.smTool('ahead', x)} options={[{ value: 0, label: 'Off' }, { value: 1, label: 'Hide the bar being played' }, { value: 2, label: 'Hide that bar and the next' }]} />
             <T small>While it plays, the bar you are on is covered, so your eyes have to stay ahead of your hands.</T>
+          </Tool>
+          <Tool title="Brush up">
+            <Row>{v.brush.map((b: any) => <Chip key={b.id} label={b.label} onPress={() => M.smBStart(b.id)} />)}</Row>
+            <T small>A minute on one skill away from the page: the clefs, the key signature, or the chords and voicings in this piece.</T>
           </Tool>
           {!SM.L ? (
             <Tool title="Tricky bars">
@@ -253,7 +285,7 @@ export function Sheet() {
         </View>
         {/* this row stays at the top of the screen while the pages scroll under it */}
         <View onLayout={e => { lay.current.sticky = e.nativeEvent.layout.height; }} style={{ backgroundColor: c.bg }}>
-          {sc ? <View style={[col, { paddingBottom: 14, paddingTop: 4 }]}>{SM.L ? <Lesson /> : <Transport />}</View> : null}
+          {sc ? <View style={[col, { paddingBottom: 14, paddingTop: 4 }]}>{SM.B ? <Brush /> : SM.L ? <Lesson /> : <Transport />}</View> : null}
         </View>
         <View style={col} onLayout={e => { lay.current.pages = e.nativeEvent.layout.y; }}>
           {sc ? sc.pages.map((_: any, i: number) => <Page key={i} i={i} onY={(j, y, h) => { lay.current.y[j] = [y, h]; }} />) : null}

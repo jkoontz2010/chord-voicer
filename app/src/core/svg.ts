@@ -279,6 +279,25 @@ export function tStaff(v: any, ch: any, key: any, sp?: any) {
   g += tChord(v, ch, key, 92, 38, 108, sp) + L(8, 38, 8, 140, 'bl') + L(140, 38, 140, 140, 'bl');
   return '<svg viewBox="0 0 148 172">' + g + '</svg>';
 }
+/* Brush up: one note, or a key signature alone, on a staff of its own (the website's smBStaff) */
+export function smBStaff(c: any) {
+  const g = c.clef === 'g', bot = g ? 30 : 18, top = 20, Y = (s: number) => top + 32 - (s - bot) * 4, f = c.fifths || 0, n = Math.abs(f);
+  let s = '';
+  for (let l = 0; l < 5; l++) s += L(6, top + l * 8, 164, top + l * 8, 'sl');
+  s += clefSvg(c.clef, 11, top) + L(6, top, 6, top + 32, 'bl') + L(164, top, 164, top + 32, 'bl');
+  const order = f > 0 ? [38, 35, 39, 36, 33, 37, 34] : [34, 37, 33, 36, 32, 35, 31];
+  for (let i = 0; i < n; i++) s += TX(40 + i * 7, Y(order[i] - (g ? 0 : 14)) + (f > 0 ? 4.5 : 3.5), f > 0 ? '♯' : '♭', 'acc');
+  if (c.type === 'note') {
+    const x = Math.max(96, 52 + n * 7 + 30), d = c.d, l = ((d % 7) + 7) % 7, letter = 'CDEFGAB'[l];
+    const sig = f > 0 && 'FCGDAEB'.slice(0, f).includes(letter) ? 1 : f < 0 && 'BEADGCF'.slice(0, -f).includes(letter) ? -1 : 0;
+    const alt = c.midi - (12 * (Math.floor(d / 7) + 1) + E.SHEET_STEP[l]);
+    for (let k = bot - 2; k >= d; k -= 2) s += L(x - 8, Y(k), x + 8, Y(k), 'lg');
+    for (let k = bot + 10; k <= d; k += 2) s += L(x - 8, Y(k), x + 8, Y(k), 'lg');
+    if (alt !== sig) s += TX(x - 11, Y(d) + (alt < 0 ? 3.5 : 4.5), ({ '-2': '𝄫', '-1': '♭', '0': '♮', '1': '♯', '2': '𝄪' } as any)[alt], 'acc', 'middle');
+    s += '<ellipse ' + A('hd c-ink') + ' cx="' + x + '" cy="' + Y(d) + '" rx="4.6" ry="3.3" transform="rotate(-22 ' + x + ' ' + Y(d) + ')"/>';
+  }
+  return '<svg viewBox="0 0 170 78">' + s + '</svg>';
+}
 /* the whole exercise as one sheet: a bar per step, the forms of one chord kept on one line where they fit.
    When the exercise follows a song, the melody notes of each bar are written on their own staff above (pitches in order, not their rhythm). */
 const KS0 = { f: 0, acc: { C: 0, D: 0, E: 0, F: 0, G: 0, A: 0, B: 0 } };
