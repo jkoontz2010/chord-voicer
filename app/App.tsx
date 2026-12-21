@@ -13,6 +13,7 @@ import { Main, PlayView } from './src/ui/Main';
 import { Teach } from './src/ui/Teach';
 import { Drill, Flash } from './src/ui/Drill';
 import { Sheet } from './src/ui/Sheet';
+import { Explore } from './src/ui/Explore';
 
 /* On the iPad the fonts are built into the app (see the expo-font entry in app.json) and are known by these names.
    In a desktop browser, used only to look at the screens during development, they are loaded here under the same names. */
@@ -30,7 +31,7 @@ const webFonts = Platform.OS === 'web' ? {
 function Views() {
   useStore();
   /* one view at a time, as on the website */
-  return V.view === 'play' ? <PlayView /> : V.view === 'teach' ? <Teach /> : V.view === 'drill' ? <Drill /> : V.view === 'flash' ? <Flash /> : V.view === 'sheet' ? <Sheet /> : <Main />;
+  return V.view === 'play' ? <PlayView /> : V.view === 'teach' ? <Teach /> : V.view === 'drill' ? <Drill /> : V.view === 'flash' ? <Flash /> : V.view === 'sheet' ? <Sheet /> : V.view === 'explore' ? <Explore /> : <Main />;
 }
 
 export default function App() {

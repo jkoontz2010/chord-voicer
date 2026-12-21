@@ -14,7 +14,7 @@ const isB = (n: number) => [1, 3, 6, 8, 10].includes(n % 12);
 /* the fingers of a touch event, each with its place inside the view that listens.
    On the device React Native gives locationX/Y (the children take no touches, so it is relative to that view);
    the web build used for testing gets raw browser touches and works it out from the view's box. */
-const pts = (e: any) => {
+export const pts = (e: any) => {
   const list = Array.from(e.nativeEvent.changedTouches || []) as any[];
   if (list.length && list[0].locationX == null && e.currentTarget?.getBoundingClientRect) {
     const r = e.currentTarget.getBoundingClientRect();

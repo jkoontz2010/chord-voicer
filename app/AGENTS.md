@@ -9,6 +9,7 @@ The website stays as the reference: do not change it from here.
 - `src/core/audio.ts` is the website's Web Audio code on `react-native-audio-api`.
 - `modules/coremidi` is a local Expo module (Swift, CoreMIDI) for USB and Bluetooth MIDI input.
 - Sheet music: `src/core/sheet.ts` mirrors the website's `sm*` and `smL*` functions and `src/ui/Sheet.tsx` draws them. The website reads PDFs with pdf.js, which needs a browser, so the app has its own reader, `src/core/pdfread.js`, which must hand `sheetRead` the same drawing data (`tests/pdfread.test.js` holds it to that). `modules/pdfpage` (Swift, PDFKit) draws each page to a picture; the web build draws with pdf.js instead. The Practice tools panel goes through `smTool` in `sheet.ts`.
+- Explore: `src/core/explore.ts` mirrors the website's `x*` functions (sound loading, voices, fingerboard, bow, MIDI controllers) and `src/ui/Explore.tsx` draws the screen; every control goes through `xSet`.
 - There is no `ios/` folder in git: `expo prebuild` generates it. Configure native things in `app.json`.
 - No Expo Router: `App.tsx` switches between the screens on `V.view`.
 
