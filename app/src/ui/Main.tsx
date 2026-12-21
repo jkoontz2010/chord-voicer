@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { F } from '../core/theme';
 import { useStore } from '../core/store';
 import * as C from '../core/controller';
+import { sheetOpen } from '../core/sheet';
 import { Badge, Btn, Check, Chip, Field, Grid, H1, H2, Opt, Panel, Row, Seg, Select, Slider, Swatches, T, Tag, useC } from './kit';
 import { Empty, NowBox, PianoKeys, ScoreView, Voicing } from './music';
 import { Screen, place } from './screen';
@@ -151,6 +152,7 @@ export function Main() {
             <Btn label="Teaching mode" onPress={() => C.teachOpen(true)} />
             <Btn label="Drills" onPress={() => C.drillOpen(true)} />
             <Btn label="Flash cards" onPress={() => C.flashOpen(true)} />
+            <Btn label="Sheet music" onPress={() => sheetOpen(true)} />
             <MidiButtons primary />
           </Row>
         </Row>
