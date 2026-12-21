@@ -960,7 +960,7 @@ function drillStaff() {
   const it = DR.item;
   if (!it || !it.read) { V.d.staff = null; return; }
   const st = DR.st || {}, i = st.done ? it.notes.length : st.i || 0, ps = it.parts || [it];
-  V.d.staff = readStaff({ clef: it.clef, fifths: it.fifths, notes: ps.map((x: any, j: number) => ({ d: x.d, midi: x.midi, c: j < i ? 'rh' : j === i && it.phrase ? 'mel' : 'ink' })) });
+  V.d.staff = readStaff({ clef: it.clef, fifths: it.fifths, notes: ps.map((x: any, j: number) => ({ d: x.d, midi: x.midi, c: j < i ? 'rh' : j === i && it.phrase ? 'mel' : 'ink' })) }, Dimensions.get('window').width < 560);
 }
 function drillSlots() {
   const it = DR.item, st = DR.st; let out: any[];
@@ -1030,7 +1030,7 @@ function drillDone(r: any) {
       const ks: string[] = [...new Set<string>(it.keys)], avg = () => Math.round(ks.reduce((a, k) => a + dPct(k), 0) / ks.length), was = avg(), miss = DR.st.miss || {};
       it.keys.forEach((k: string, j: number) => { const id = dId(k); DR.stats[id] = drillLearn(DR.stats[id], miss[j] || 0, secs / it.keys.length, pace, t); });
       const slipped = it.names.filter((_: any, j: number) => miss[j]);
-      note = (slipped.length ? ' Slips on ' + [...new Set(slipped)].join(', ') + '.' : '') + ' These notes: mastery ' + was + '% → ' + avg() + '%.';
+      note = (slipped.length ? ' Slips on ' + [...new Set(slipped)].join(', ') + '.' : '') + ' Mastery ' + was + '% → ' + avg() + '%.';
     } else {
       DR.stats[it.id] = drillLearn(DR.stats[it.id], Math.max(DR.pslips, r.slips || 0), secs, pace, t);
       note = ' Mastery ' + before + '% → ' + dPct(DR.cur) + '%.';
@@ -1049,6 +1049,7 @@ function drillDone(r: any) {
   /* finished, but not clean: stay here until it is. The next attempt starts from nothing. */
   drillSlots(); DR.rearm = true;
   DR.latch.forEach((m: number) => { DR.held.delete(m); drillDot(m, false); }); DR.latch.clear();
+  if (it.read) { drillMsg('After ' + slipsText(r.slips) + '. Play ' + (it.phrase ? 'them' : 'it') + ' again clean.' + note, 'bad'); return; }
   drillMsg((it.set ? 'You found them all, with ' : it.seq || it.ear || it.shape || it.read ? 'That is ' + (it.said || it.label) + how + ', after ' : it.chord ? 'That is ' + (it.said || it.label) + how + ', after ' : 'You got through ' + it.label + ' with ') + slipsText(r.slips) + '. ' + (it.set ? 'Press them again with no wrong keys to move on.' : it.time ? 'Let go, and play it again from the first note, clean and in time, to move on.' : it.chord ? 'Let go and play it again clean to move on.' : 'Play it again clean to move on.') + note, 'bad');
 }
 /* chords by number: a row per key round the circle, a column per chosen numeral. cur: the key to mark */

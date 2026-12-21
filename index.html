@@ -364,6 +364,12 @@ h2.tview{font-size:1.5rem}
 #smBQuiz .btn{min-width:64px;min-height:46px;font:600 1.1rem var(--mono)}
 .smbstaff{display:block;width:240px;max-width:100%;height:auto}
 .dstaff .smbstaff{width:360px;max-width:100%}
+.dside .dpair{display:flex;gap:16px;align-items:center}
+.dread .dpair>.tkbwrap{margin-top:10px}
+.dread .dmsg{min-height:4.1em}
+.dread .dcount{min-height:4.1em}
+.dread .dcount[hidden]{display:block !important;visibility:hidden}
+.dside .dpair>.tkbwrap{flex:1 1 auto;min-width:0;margin:0}
 .smbsym{font:700 2rem var(--display);color:var(--accent)}
 .smbsym small{display:block;font:600 .85rem var(--mono);color:var(--muted)}
 .smpage{container-type:inline-size}
@@ -708,7 +714,7 @@ h2.tview{font-size:1.5rem}
       </div>
       <span class="badge" id="dProg"></span>
     </div>
-    <div class="dstaff" id="dStaff" hidden></div>
+    <div class="dpair" id="dPair"><div class="dstaff" id="dStaff" hidden></div></div>
     <div class="dslots" id="dSlots" aria-label="Notes of the scale as you play them"></div>
     <p class="dmsg" id="dMsg" role="status" aria-live="polite"></p>
     <p class="dcount" id="dCount" hidden></p>
@@ -5487,8 +5493,36 @@ function drillSet(k,last){
 function drillStaff(){
   const it=DR.item,el=$('dStaff');el.hidden=!it||!it.read;if(el.hidden)return;
   const st=DR.st||{},i=st.done?it.notes.length:st.i||0,ps=it.parts||[it];
-  const r=readStaff({clef:it.clef,fifths:it.fifths,notes:ps.map((x,j)=>({d:x.d,midi:x.midi,c:j<i?'rh':j===i&&it.phrase?'mel':'ink'}))});
-  el.innerHTML=r.svg;el.firstChild.style.width=Math.round(r.w*2.1)+'px';
+  const r=readStaff({clef:it.clef,fifths:it.fifths,notes:ps.map((x,j)=>({d:x.d,midi:x.midi,c:j<i?'rh':j===i&&it.phrase?'mel':'ink'}))},$('dPair').clientWidth<520);
+  el.innerHTML=r.svg;el.firstChild.dataset.w=r.w;
+  drillFit();
+}
+/* the reading drills: the staff with the keys to play it on right under it, each sized so both fit on the screen
+   together, a phone upright or on its side included. The other drills keep the keyboard below the buttons. */
+function drillFit(){
+  const it=DR.item,read=!!(it&&it.read),kb=$('dKb'),staff=$('dStaff'),btns=$('dHear').parentNode,panel=staff.closest('.panel');
+  if(read&&staff.nextElementSibling!==kb)staff.after(kb);
+  if(!read&&btns.nextElementSibling!==kb)btns.after(kb);
+  /* a phone on its side: too short to stack them, so the staff and the keys sit side by side */
+  const H=window.innerHeight,side=read&&window.innerWidth>H*1.3&&H<560;
+  panel.classList.toggle('dread',read);panel.classList.toggle('dside',side);
+  if(!read)return;
+  const cw=$('dPair').clientWidth,sv=staff.firstChild,k=kb.querySelector('svg');
+  let sw=cw;
+  if(sv){
+    const W=+sv.dataset.w,sh=side?clamp(H*.55,90,240):clamp(H*.34,100,200);
+    sw=Math.round(Math.min(W*2.1,side?cw*.55:cw,sh*W/78));sv.style.width=sw+'px';
+    staff.style.flex=side?'0 0 '+sw+'px':'';
+  }
+  if(k){
+    const kx=+k.getAttribute('viewBox').split(' ')[2],kh=side?clamp(H*.5,80,240):clamp(H*.3,90,240),room=side?cw-sw-16:cw;
+    k.style.minWidth='0';k.style.maxWidth='none';k.style.width=Math.round(Math.min(kx*3.6,room,Math.max(kh*kx/KBH,Math.min(room,kx*1.4))))+'px';
+  }
+}
+/* on a small screen, bring the drill itself into view rather than the settings above it */
+function drillToDrill(){
+  if(!DR.item||!DR.item.read||(window.innerHeight>=860&&window.innerWidth>=700))return;
+  $('dStaff').closest('.panel').scrollIntoView({block:'start'});
 }
 function drillSlots(){
   const it=DR.item,st=DR.st;
@@ -5513,6 +5547,7 @@ function drillSlots(){
 function drillRender(){
   const it=DR.item,d=DRILLS[DR.kind],list=dList(),n=list.filter(dDone).length,q=dQuals();
   $('dAsk').textContent=it.phrase?'Play these notes in order, each at its own key':it.read?'Play this note at its own key':it.set?'Press the black keys in this scale, in any order':it.seq&&it.exact?'Play these three shells in a row, each at its own keys':it.seq?'Play these chords in order, any octave and any inversion':it.ear?'Listen, then play a chord of the same kind':it.time?'Play this left-hand pattern over I–V–vi–IV, in time':it.shape?'Play this inversion, notes close together':d.variants===ROOTLESS?'Play this rootless voicing in the left hand':it.hide?'Play this chord of the key':it.shell?'Play the shell of this chord: root and one note in the left hand, one note in the right':it.chord?'Play this chord, all '+dNum(it)+' notes together':'Play this '+it.noun+(DR.dir==='updown'?', up and back down':', going up');
+  $('dName').hidden=!!it.read;   /* reading: the names are in the message and under Show the notes, so the staff never moves */
   $('dName').textContent=it.ear&&!(DR.st&&DR.st.done)&&!DR.show?'Which chord is this?':it.read&&!(DR.st&&DR.st.done)&&!DR.show?'':it.label;
   drillStaff();
   const now=Date.now(),lv=k=>drillLevel(dRec(k),now);
@@ -5525,7 +5560,7 @@ function drillRender(){
   if(d.variants)$('dQuals').innerHTML=Object.keys(d.variants).map(k=>'<button type="button" class="chip tog" data-q="'+k+'" aria-pressed="'+q.includes(k)+'">'+esc(d.variants[k].name)+'</button>').join('');
   $('dShow').setAttribute('aria-pressed',String(DR.show));$('dShow').textContent=DR.show?'Hide the notes':'Show the notes';
   const c=dCur(),ns=dNotes(c),hs=c.hands,v={T:null,lh:DR.show&&(hs||it.time)?ns.filter((_,i)=>!hs||hs[i]==='lh'):[],rh:DR.show&&!it.time?ns.filter((_,i)=>!hs||hs[i]==='rh'):[]};
-  $('dKb').innerHTML=tKbSvg(v,dRange()[0],dRange()[1],true,false);
+  $('dKb').innerHTML=tKbSvg(v,dRange()[0],dRange()[1],true,false);drillFit();
   DR.held.forEach(m=>drillDot(m,true));
   const f=$('dFing'),sp=x=>'<span class="mono">'+x.split('').join(' ')+'</span>';f.hidden=!(DR.show&&(it.fing||it.tip));
   if(it.tip)f.textContent=it.tip;
@@ -5552,7 +5587,7 @@ function drillDone(r){
       const ks=[...new Set(it.keys)],avg=()=>Math.round(ks.reduce((a,k)=>a+dPct(k),0)/ks.length),was=avg(),miss=DR.st.miss||{};
       it.keys.forEach((k,j)=>{const id=dId(k);DR.stats[id]=drillLearn(DR.stats[id],miss[j]||0,secs/it.keys.length,pace,now);});
       const slipped=it.names.filter((_,j)=>miss[j]);
-      note=(slipped.length?' Slips on '+[...new Set(slipped)].join(', ')+'.':'')+' These notes: mastery '+was+'% → '+avg()+'%.';
+      note=(slipped.length?' Slips on '+[...new Set(slipped)].join(', ')+'.':'')+' Mastery '+was+'% → '+avg()+'%.';
     }else{
       DR.stats[it.id]=drillLearn(DR.stats[it.id],Math.max(DR.pslips,r.slips||0),secs,pace,now);
       note=' Mastery '+before+'% → '+dPct(DR.cur)+'%.';
@@ -5571,6 +5606,7 @@ function drillDone(r){
   /* finished, but not clean: stay here until it is. The next attempt starts from nothing. */
   drillSlots();DR.rearm=true;
   DR.latch.forEach(m=>{DR.held.delete(m);drillDot(m,false);});DR.latch.clear();
+  if(it.read){drillMsg('After '+slipsText(r.slips)+'. Play '+(it.phrase?'them':'it')+' again clean.'+note,'bad');return;}
   drillMsg((it.set?'You found them all, with ':it.seq||it.ear||it.shape||it.read?'That is '+(it.said||it.label)+how+', after ':it.chord?'That is '+(it.said||it.label)+how+', after ':'You got through '+it.label+' with ')+slipsText(r.slips)+'. '+(it.set?'Press them again with no wrong keys to move on.':it.time?'Let go, and play it again from the first note, clean and in time, to move on.':it.chord?'Let go and play it again clean to move on.':'Play it again clean to move on.')+note,'bad');
 }
 /* the answer sheet for the black key drill: one small keyboard per scale. It is pushed below the first screenful so it cannot be read while being tested. */
@@ -5730,7 +5766,7 @@ function drillOpen(on){
   if(on&&FL.open){FL.open=false;flashQuiet();$('flashView').hidden=true;}
   DR.open=on;DR.held.clear();DR.latch.clear();
   $('drillView').hidden=!on;$('playView').hidden=true;$('teachView').hidden=true;document.querySelector('main').hidden=on;window.scrollTo(0,0);
-  if(on)drillSet(DR.cur);else if(lastScore)renderScore(lastScore[0],lastScore[1]);
+  if(on){drillSet(DR.cur);drillToDrill();}else if(lastScore)renderScore(lastScore[0],lastScore[1]);
 }
 function drillInit(){
   $('drillBtn').onclick=()=>drillOpen(true);
@@ -5739,7 +5775,7 @@ function drillInit(){
   const order=DRILL_LEARN.filter(k=>DRILLS[k]).concat(Object.keys(DRILLS).filter(k=>!DRILL_LEARN.includes(k)));
   $('dKind').innerHTML=order.map((k,i)=>'<option value="'+k+'">'+(i+1)+'. '+DRILLS[k].name+'</option>').join('');$('dKind').value=DR.kind;
   $('dOrder').value=DR.order;$('dDir').value=DR.dir;
-  $('dKind').onchange=e=>{const t=String(DR.item?DR.item.tonic:0);DR.kind=e.target.value;drillSet(dList().find(x=>x.split(':')[0]===t));};
+  $('dKind').onchange=e=>{const t=String(DR.item?DR.item.tonic:0);DR.kind=e.target.value;drillSet(dList().find(x=>x.split(':')[0]===t));drillToDrill();};
   $('dOrder').onchange=e=>{DR.order=e.target.value;drillSave();drillRender();};
   $('dDir').onchange=e=>{DR.dir=e.target.value;drillSet(DR.cur);};
   $('dTempo').onchange=e=>{DR.bpm=+e.target.value;drillSave();drillSet(DR.cur);};
@@ -6911,9 +6947,10 @@ function smBQuit(){
 }
 /* notes in a row on one staff, in one bar, after a key signature: a sharp, flat or natural is written only where the
    key signature or an earlier note on the same line or space would say otherwise. c: {clef, fifths, notes:[{d, midi, c}]}, c a colour */
-function readStaff(c){
+function readStaff(c,compact){   /* compact: the notes closer together, for a phone held upright */
   const g=c.clef==='g',bot=g?30:18,top=20,Y=s=>top+32-(s-bot)*4,f=c.fifths||0,n=Math.abs(f),ns=c.notes;
-  const x0=Math.max(96,52+n*7+30),gap=30,W=Math.max(170,x0+gap*(ns.length-1)+40);
+  /* the notes start in the same place whatever the key signature (up to four sharps or flats), so nothing moves between turns */
+  const x0=compact?Math.max(102,50+n*7+24):Math.max(110,52+n*7+30),gap=compact?24:30,W=Math.max(compact?130:170,x0+gap*(ns.length-1)+(compact?30:40));
   let s='';
   for(let l=0;l<5;l++)s+=L(6,top+l*8,W-6,top+l*8,'sl');
   s+=clefSvg(c.clef,11,top)+L(6,top,6,top+32,'bl')+L(W-6,top,W-6,top+32,'bl');
@@ -7189,7 +7226,7 @@ function init(){
   $('qscaleSel').onchange=e=>{S.qscale=+e.target.value;changed();};
   $('layoutSel').onchange=e=>{S.layout=e.target.value;stopAll();save();if(lastScore)renderScore(lastScore[0],lastScore[1]);renderPlayView();};
   $('scoreVoicingChips').onclick=e=>{const b=e.target.closest('[data-sv]');if(b){S.scoreVoicing=+b.dataset.sv;stopAll();if(lastScore)renderScore(lastScore[0],lastScore[1]);}};
-  let rz=null;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(DR.open&&DR.item)drillRef(!!(DR.item.set||DR.item.shell||DR.item.hide));if(TM.open)teachRender();if(lastScore)renderScore(lastScore[0],lastScore[1]);renderPlayView();},150);});
+  let rz=null;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(DR.open&&DR.item){drillStaff();drillFit();}if(DR.open&&DR.item)drillRef(!!(DR.item.set||DR.item.shell||DR.item.hide));if(TM.open)teachRender();if(lastScore)renderScore(lastScore[0],lastScore[1]);renderPlayView();},150);});
   $('refreshBtn').onclick=()=>{stopAll();update();};
   $('results').onclick=e=>{
     const p=e.target.closest('[data-play]');
