@@ -74,3 +74,24 @@ test('the progression drill can be limited to chosen keys', () => {
   assert.strictEqual(app.drillKeys('major', 'fifths', null, [9]).length, 12);   /* only drills with pickKeys */
   same(app.drillKeys('progs', 'chrom', ['p251'], [4, 9]), site.drillKeys('progs', 'chrom', ['p251'], [4, 9]));
 });
+
+test('the reading drills put each note at its own key', () => {
+  const { DRILLS, drillKeys, drillItem, drillStart, drillReadFeed } = app;
+  const all = k => Object.keys(DRILLS[k].variants);
+  /* treble: A3 to C6, with E4 on the bottom line and F5 on the top; bass: C2 to E4, G2 to A3 */
+  const t = drillKeys('treble', 'smart', all('treble'), null).map(k => drillItem('treble', k, 'up'));
+  const b = drillKeys('bass', 'smart', all('bass'), null).map(k => drillItem('bass', k, 'up'));
+  same([t[0].midi, t[t.length - 1].midi], [57, 84]);
+  same([b[0].midi, b[b.length - 1].midi], [36, 64]);
+  same(drillKeys('treble', 'smart', ['lines'], null).map(k => drillItem('treble', k, 'up').short), ['E4', 'G4', 'B4', 'D5', 'F5']);
+  same(drillKeys('bass', 'smart', ['spaces'], null).map(k => drillItem('bass', k, 'up').short), ['F2', 'A2', 'C3', 'E3', 'G3', 'B3']);
+  /* sharps and flats only on black keys; key signature notes take the sharp or flat the signature gives them */
+  assert.ok(t.filter(x => x.acc).every(x => [1, 3, 6, 8, 10].includes(x.midi % 12)));
+  const fs = drillItem('treble', '31:1:1', 'up');
+  same([fs.midi, fs.fifths, fs.short], [66, 1, 'F♯4 in G']);
+  /* the octave counts */
+  const it = drillItem('bass', '24:0:0', 'up'), st = drillStart();
+  same(drillReadFeed(it, st, 65), { type: 'slip', midi: 65, octave: true, up: false });
+  same(drillReadFeed(it, st, 52).octave, false);
+  same(drillReadFeed(it, st, 53), { type: 'done', clean: false, slips: 2 });
+});
