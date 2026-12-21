@@ -91,6 +91,7 @@ export function Drill() {
             </View>
             <Badge>{o.prog}</Badge>
           </Row>
+          {o.staff ? <Xml xml={o.staff} width={360} ratio={170 / 78} /> : null}
           <Slots slots={o.slots || []} />
           {o.msg ? <Msg m={o.msg} /> : null}
           {o.count ? <Text style={{ fontFamily: F.bodyMed, fontSize: 14.7, lineHeight: 19.9, color: c.rh }}>{o.count}</Text> : null}

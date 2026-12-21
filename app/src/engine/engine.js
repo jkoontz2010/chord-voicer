@@ -1418,6 +1418,38 @@ function chordOf(pcs){
 }
 const SCALE_FING_MIN={0:['12312345','54321321'],7:['12312345','54321321'],2:['12312345','54321321'],9:['12312345','54321321'],4:['12312345','54321321'],
   11:['12312345','43214321'],5:['12341234','54321321'],10:['21231234','21321432'],3:['31234123','21432132'],8:['34123123','32143213'],1:['34123123','32143213'],6:['34123123','43213214']};
+/* ---------- reading the staff: a note on the treble or bass staff, played at its own key ----------
+   A note is [d, accidental, key signature]: d counts letter steps up from C0, so middle C is 28 (the sheet reader's numbering).
+   The treble staff's bottom line is E4 (30), the bass staff's is G2 (18). */
+const READ_STEP=[0,2,4,5,7,9,11];
+const readMidi=(d,acc)=>12*(Math.floor(d/7)+1)+READ_STEP[mod(d,7)]+acc;
+/* for each letter, the key signature with the fewest sharps or flats that changes it: F♯ in G, B♭ in F... */
+const READ_SIG={F:1,C:2,G:3,D:4,A:-3,E:-2,B:-1},READ_SIG_NAME={'1':'G major','2':'D major','3':'A major','4':'E major','-1':'F major','-2':'B♭ major','-3':'E♭ major','-4':'A♭ major'};
+/* a way to find it: count letters from the nearest landmark note */
+const READ_MARKS={g:[[28,'middle C','the ledger line just below the staff'],[32,'G4','the line the treble clef curls round'],[35,'C5','the third space'],[39,'G5','the space just above the staff']],
+  f:[[17,'F2','the space just below the staff'],[21,'C3','the second space'],[24,'F3','the line between the bass clef’s dots'],[28,'middle C','the ledger line just above the staff']]};
+function readTip(clef,d,full){
+  const m=READ_MARKS[clef].slice().sort((a,b)=>Math.abs(a[0]-d)-Math.abs(b[0]-d))[0],nm=m[1][0].toUpperCase()+m[1].slice(1);
+  if(m[0]===d)return 'That is '+full+'. '+nm+' is '+m[2]+'.';
+  const step=d>m[0]?1:-1,ls=[];for(let x=m[0];x!==d+step;x+=step)ls.push(LETTERS[mod(x,7)]);
+  return 'That is '+full+'. Count '+(step>0?'up':'down')+' from '+m[1]+', '+m[2]+': '+ls.join(' ')+'.';
+}
+function readSets(clef){
+  const bot=clef==='g'?30:18,top=bot+8,span=(a,b,f)=>{const r=[];for(let d=a;d<=b;d++)if(!f||f(d))r.push(d);return r;},line=d=>mod(d-bot,2)===0;
+  const nat=ds=>ds.map(d=>[d,0,0]);
+  const acc=[];span(bot,top).forEach(d=>{const pc=mod(readMidi(d,0),12);const blk=x=>[1,3,6,8,10].includes(mod(x,12));if(blk(pc+1))acc.push([d,1,0]);if(blk(pc-1))acc.push([d,-1,0]);});
+  return {
+    lines:{name:'Lines',notes:nat(span(bot,top,line))},
+    spaces:{name:'Spaces',notes:nat(span(bot-1,top+1,d=>!line(d)))},
+    below:{name:'Ledger lines below',notes:nat(span(bot-4,bot-2))},
+    above:{name:'Ledger lines above',notes:nat(span(top+2,top+4))},
+    acc:{name:'Sharps and flats',notes:acc},
+    sig:{name:'Key signatures',notes:span(bot,top).map(d=>{const f=READ_SIG[LETTERS[mod(d,7)]];return [d,Math.sign(f),f];})}
+  };
+}
+const READ_HELP=c=>'A note appears on the '+(c==='g'?'treble':'bass')+' staff. Play it at its own key: the letter and the octave both count, so a note on the right letter in the wrong octave is a slip and the page says which way to go. '+
+  (c==='g'?'The lines from the bottom are E G B D F, the spaces F A C E. Middle C sits on one ledger line below the staff.':'The lines from the bottom are G B D F A, the spaces A C E G. Middle C sits on one ledger line above the staff.')+
+  ' Pick which notes to drill above: start with lines and spaces, then the ledger lines, sharps and flats, and notes changed by a key signature. Adaptive order brings back the notes you are slowest on or miss. A clean note moves on as soon as you let go; after a slip you play it again. Show the notes gives the name and lights the key.';
 const DRILLS={
   major:{name:'Major scales',noun:'scale',steps:[0,2,4,5,7,9,11,12],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t],fing:SCALE_FING_MAJ},
   blacks:{name:'Black keys in each major scale',noun:'scale',set:true,steps:[0,2,4,5,7,9,11],label:t=>MAJ_TONIC[t]+' major',tonicName:t=>MAJ_TONIC[t]},
@@ -1436,10 +1468,12 @@ const DRILLS={
   rootless:{name:'Rootless voicings',noun:'voicing',chord:true,exact:true,variants:ROOTLESS,defaults:['m9a','d9b','M9a'],range:[48,77]},
   pentmaj:{name:'Major pentatonic scales',help:'Start on the first note in any octave and play up the five note scale. The major pentatonic is the major scale without its 4th and 7th.',noun:'scale',steps:[0,2,4,7,9,12],letters:[[0,1,2,4,5,7]],label:t=>MAJ_TONIC[t]+' major pentatonic',tonicName:t=>MAJ_TONIC[t]},
   pentmin:{name:'Minor pentatonic scales',help:'Start on the first note in any octave and play up the five note scale. The minor pentatonic is the natural minor scale without its 2nd and 6th, and is the same set of notes as the major pentatonic a minor 3rd up.',noun:'scale',steps:[0,3,5,7,10,12],letters:[[0,2,3,4,6,7]],label:t=>MIN_TONIC[t]+' minor pentatonic',tonicName:t=>MIN_TONIC[t]},
+  treble:{name:'Reading the treble clef',help:READ_HELP('g'),noun:'note',read:'g',exact:true,variants:readSets('g'),defaults:['lines','spaces'],range:[55,86]},
+  bass:{name:'Reading the bass clef',help:READ_HELP('f'),noun:'note',read:'f',exact:true,variants:readSets('f'),defaults:['lines','spaces'],range:[36,65]},
   blues:{name:'Blues scales',help:'Start on the first note in any octave and play up the scale. The blues scale is the minor pentatonic with one extra note, the flattened 5th, between the 4th and the 5th.',noun:'scale',steps:[0,3,5,6,7,10,12],letters:[[0,2,3,4,4,6,7],[0,2,3,3,4,6,7]],label:t=>MIN_TONIC[t]+' blues',tonicName:t=>MIN_TONIC[t]}
 };
-/* the order to learn them in, following the roadmap: scales and triads, chords in a key, then sevenths and shells, minor, colour and ear */
-const DRILL_LEARN=['major','blacks','triads','flash','numbers','progs','lh','sevenths','walk','shells','chains','natminor','harminor','rootless','ear','pentmaj','pentmin','blues'];
+/* the order to learn them in, following the roadmap: reading the staff, scales and triads, chords in a key, then sevenths and shells, minor, colour and ear */
+const DRILL_LEARN=['treble','bass','major','blacks','triads','flash','numbers','progs','lh','sevenths','walk','shells','chains','natminor','harminor','rootless','ear','pentmaj','pentmin','blues'];
 const DRILL_ORDERS={fifths:[0,7,2,9,4,11,6,1,8,3,10,5],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const ORDINALS=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
 const isBlackPc=pc=>[1,3,6,8,10].includes(mod(pc,12));
@@ -1471,6 +1505,11 @@ function drillTonics(kind,tonics){
 /* everything the drill can ask for, as keys, in the order it will ask. Scales: "7". Chords: "7:min". */
 function drillKeys(kind,order,quals,tonics){
   const d=DRILLS[kind],pick=drillTonics(kind,tonics),roots=(DRILL_ORDERS[order]||DRILL_ORDERS.fifths).filter(t=>!pick||pick.includes(t));
+  if(d.read){   /* notes: "d:accidental:signature", low to high */
+    const seen=new Set(),out=[];
+    drillQuals(kind,quals).forEach(q=>d.variants[q].notes.forEach(n=>{const k=n.join(':');if(!seen.has(k)){seen.add(k);out.push(n);}}));
+    return out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).map(n=>n.join(':'));
+  }
   if(d.set)return roots.filter(t=>d.steps.some(st=>isBlackPc(t+st))).map(String);   /* C major has none to find */
   if(!d.variants)return roots.map(String);
   const q=drillQuals(kind,quals),out=[];
@@ -1479,6 +1518,13 @@ function drillKeys(kind,order,quals,tonics){
 }
 function drillItem(kind,key,dir){
   const d=DRILLS[kind],parts=String(key).split(':'),tonic=mod(+parts[0]||0,12);
+  if(d.read){
+    const dd=+parts[0]||0,acc=+parts[1]||0,f=+parts[2]||0,midi=readMidi(dd,acc),nm=LETTERS[mod(dd,7)]+(acc>0?'♯':acc<0?'♭':''),full=nm+Math.floor(dd/7);
+    const k=dd+':'+acc+':'+f,where=d.read==='g'?'treble':'bass';
+    return {id:kind+':'+k,key:k,kind,tonic:mod(midi,12),read:true,clef:d.read,d:dd,acc,fifths:f,midi,notes:[midi],hands:[d.read==='g'?'rh':'lh'],names:[full],offs:[0],deg:[0],
+      label:full+(midi===60?' (middle C)':''),short:full+(f?' in '+READ_SIG_NAME[f].split(' ')[0]:''),noun:'note',turn:0,fing:null,
+      tip:readTip(d.read,dd,full)+(f?' The key signature of '+READ_SIG_NAME[f]+' makes every '+nm[0]+' '+(f>0?'sharp':'flat')+'.':'')};
+  }
   if(d.variants){
     const q=d.variants[parts[1]]?parts[1]:d.defaults[0],c=d.variants[q],k=tonic+':'+q,base={id:kind+':'+k,key:k,kind,tonic,noun:d.noun,turn:0,fing:null};
     const key=keyName(tonic),join=a=>a.join(' ');
@@ -1587,6 +1633,13 @@ function drillShellFeed(item,st,held,midi){
   const n=st.have.filter(Boolean).length;
   if(n===want.length){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:0};}
   return {type:midi==null?'ignore':'ok',n};
+}
+/* reading: the one key the note on the staff stands for. The right letter in the wrong octave is a slip that says which way to go. */
+function drillReadFeed(item,st,midi){
+  if(st.done)return {type:'ignore'};
+  if(midi===item.midi){st.done=true;return {type:'done',clean:!st.slips,slips:st.slips};}
+  st.slips++;
+  return {type:'slip',midi,octave:mod(midi,12)===mod(item.midi,12),up:item.midi>midi};
 }
 /* sets: every wanted note has to be pressed, in any order or all at once. Other black keys are slips; white keys are not part of the question.
    'full' means everything has been found; the page waits a moment before calling it, so a wrong key in the same handful still counts. */
@@ -2843,4 +2896,4 @@ function sheetBrushHeld(card,notes){
   if(!same)return 'no';
   return card.type==='voicing'&&mod(Math.min(...notes),12)!==card.low?'no':'yes';
 }
-module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ACC,SHEET_ALT,SHEET_BQ,SHEET_BRUSH,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SIG_MAJ,SHEET_SIG_MIN,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetBrushCards,sheetBrushFor,sheetBrushHeld,sheetDegName,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
+module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,READ_HELP,READ_MARKS,READ_SIG,READ_SIG_NAME,READ_STEP,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ACC,SHEET_ALT,SHEET_BQ,SHEET_BRUSH,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SIG_MAJ,SHEET_SIG_MIN,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillReadFeed,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,readMidi,readSets,readTip,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetBrushCards,sheetBrushFor,sheetBrushHeld,sheetDegName,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
