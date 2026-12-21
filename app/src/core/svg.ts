@@ -279,6 +279,29 @@ export function tStaff(v: any, ch: any, key: any, sp?: any) {
   g += tChord(v, ch, key, 92, 38, 108, sp) + L(8, 38, 8, 140, 'bl') + L(140, 38, 140, 140, 'bl');
   return '<svg viewBox="0 0 148 172">' + g + '</svg>';
 }
+/* the reading drills: notes in a row on one staff, in one bar, after a key signature (the website's readStaff). A sharp, flat or
+   natural is written only where the key signature or an earlier note on the same line or space would say otherwise. */
+export function readStaff(c: any): { xml: string; w: number } {
+  const g = c.clef === 'g', bot = g ? 30 : 18, top = 20, Y = (s: number) => top + 32 - (s - bot) * 4, f = c.fifths || 0, n = Math.abs(f), ns = c.notes;
+  const x0 = Math.max(96, 52 + n * 7 + 30), gap = 30, W = Math.max(170, x0 + gap * (ns.length - 1) + 40);
+  let s = '';
+  for (let l = 0; l < 5; l++) s += L(6, top + l * 8, W - 6, top + l * 8, 'sl');
+  s += clefSvg(c.clef, 11, top) + L(6, top, 6, top + 32, 'bl') + L(W - 6, top, W - 6, top + 32, 'bl');
+  const order = f > 0 ? [38, 35, 39, 36, 33, 37, 34] : [34, 37, 33, 36, 32, 35, 31];
+  for (let i = 0; i < n; i++) s += TX(40 + i * 7, Y(order[i] - (g ? 0 : 14)) + (f > 0 ? 4.5 : 3.5), f > 0 ? '♯' : '♭', 'acc');
+  const now: Record<number, number> = {};
+  ns.forEach((nt: any, i: number) => {
+    const x = x0 + i * gap, d = nt.d, l = mod(d, 7), letter = 'CDEFGAB'[l];
+    const sig = f > 0 && 'FCGDAEB'.slice(0, f).includes(letter) ? 1 : f < 0 && 'BEADGCF'.slice(0, -f).includes(letter) ? -1 : 0;
+    const alt = nt.midi - (12 * (Math.floor(d / 7) + 1) + E.SHEET_STEP[l]), was = now[d] != null ? now[d] : sig;
+    for (let k = bot - 2; k >= d; k -= 2) s += L(x - 8, Y(k), x + 8, Y(k), 'lg');
+    for (let k = bot + 10; k <= d; k += 2) s += L(x - 8, Y(k), x + 8, Y(k), 'lg');
+    if (alt !== was) s += TX(x - 11, Y(d) + (alt < 0 ? 3.5 : 4.5), ({ '-2': '𝄫', '-1': '♭', '0': '♮', '1': '♯', '2': '𝄪' } as any)[alt], 'acc', 'middle');
+    now[d] = alt;
+    s += '<ellipse ' + A('hd c-' + (nt.c || 'ink')) + ' cx="' + x + '" cy="' + Y(d) + '" rx="4.6" ry="3.3" transform="rotate(-22 ' + x + ' ' + Y(d) + ')"/>';
+  });
+  return { xml: '<svg viewBox="0 0 ' + W + ' 78">' + s + '</svg>', w: W };
+}
 /* Brush up: one note, or a key signature alone, on a staff of its own (the website's smBStaff) */
 export function smBStaff(c: any) {
   const g = c.clef === 'g', bot = g ? 30 : 18, top = 20, Y = (s: number) => top + 32 - (s - bot) * 4, f = c.fifths || 0, n = Math.abs(f);
