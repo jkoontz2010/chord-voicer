@@ -1,6 +1,6 @@
 /* Drills and flash cards: the website's #drillView and #flashView. */
-import React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { F } from '../core/theme';
 import { useStore } from '../core/store';
 import * as C from '../core/controller';
@@ -56,8 +56,11 @@ function Slots({ slots }: { slots: any[] }) {
 
 export function Drill() {
   useStore();
-  const c = useC(), o = V.d, ref = o.ref;
+  const c = useC(), o = V.d, ref = o.ref, { width: ww, height: wh } = useWindowDimensions(), [pw, setPw] = useState(0);
   if (!o.kb) return null;
+  const read = !!o.staff, side = read && ww > wh * 1.3 && wh < 560;
+  const sw = read ? Math.round(Math.min(o.staff.w * 2.1, side ? pw * .55 : pw, (side ? Math.min(Math.max(wh * .55, 90), 240) : Math.min(Math.max(wh * .34, 100), 200)) * o.staff.w / 78)) : 0;
+  const kb = <KbPicture xml={o.kb.xml} lo={o.kb.lo} hi={o.kb.hi} dots={C.dDots} onDown={C.drill.keyDown} onUp={C.drill.keyUp} maxH={read ? (side ? Math.min(Math.max(wh * .5, 80), 240) : Math.min(Math.max(wh * .3, 90), 240)) : undefined} />;
   return (
     <Screen maxWidth={900} pad={[14, 16, 48]}>
       <View style={{ gap: 14 }}>
@@ -88,21 +91,27 @@ export function Drill() {
           <Row spread>
             <View style={{ flexShrink: 1 }}>
               <T small>{o.ask}</T>
-              <Text style={{ fontFamily: F.display, fontSize: 54, lineHeight: 56, letterSpacing: -1, color: c.ink }}>{o.name}</Text>
+              {read ? null : <Text style={{ fontFamily: F.display, fontSize: 54, lineHeight: 56, letterSpacing: -1, color: c.ink }}>{o.name}</Text>}
             </View>
             <Badge>{o.prog}</Badge>
           </Row>
-          {o.staff ? <Xml xml={o.staff.xml} width={Math.round(o.staff.w * 2.1)} ratio={o.staff.w / 78} style={{ maxWidth: '100%' }} /> : null}
-          <Slots slots={o.slots || []} />
-          {o.msg ? <Msg m={o.msg} /> : null}
-          {o.count ? <Text style={{ fontFamily: F.bodyMed, fontSize: 14.7, lineHeight: 19.9, color: c.rh }}>{o.count}</Text> : null}
+          {read ? (
+            /* reading: the staff with the keys right under it (side by side on a short, wide screen), sized so both are on screen at once */
+            <View onLayout={e => { const nw = Math.round(e.nativeEvent.layout.width); if (nw !== pw) setPw(nw); }} style={{ flexDirection: side ? 'row' : 'column', gap: side ? 16 : 10, alignItems: side ? 'center' : 'stretch' }}>
+              {pw ? <Xml xml={o.staff.xml} width={sw} ratio={o.staff.w / 78} /> : null}
+              <View style={side ? { flex: 1, minWidth: 0 } : null}>{kb}</View>
+            </View>
+          ) : <Slots slots={o.slots || []} />}
+          {/* reading keeps room for the messages, so nothing moves when a note is played */}
+          <View style={read ? { minHeight: 68 } : null}>{o.msg ? <Msg m={o.msg} /> : null}</View>
+          {o.count || read ? <Text style={{ fontFamily: F.bodyMed, fontSize: 14.7, lineHeight: 19.9, color: c.rh, minHeight: read ? 60 : undefined }}>{o.count || ''}</Text> : null}
           <Row>
             <Btn label="Hear it" onPress={C.drill.hear} />
             <Btn label={o.show} pressed={o.showOn} onPress={C.drill.show} />
             <Btn label="Start over" onPress={C.drill.again} />
             <Btn primary label="Next →" onPress={C.drill.next} />
           </Row>
-          <KbPicture xml={o.kb.xml} lo={o.kb.lo} hi={o.kb.hi} dots={C.dDots} onDown={C.drill.keyDown} onUp={C.drill.keyUp} />
+          {read ? null : kb}
           {o.fing ? <T small>{o.fing.map((p: any, i: number) => p.m ? <Text key={i} style={{ fontFamily: F.mono }}>{p.m}</Text> : p.t)}</T> : null}
           <Row>
             {o.keys.map((k: any) => (

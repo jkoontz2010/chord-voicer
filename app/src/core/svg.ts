@@ -281,9 +281,10 @@ export function tStaff(v: any, ch: any, key: any, sp?: any) {
 }
 /* the reading drills: notes in a row on one staff, in one bar, after a key signature (the website's readStaff). A sharp, flat or
    natural is written only where the key signature or an earlier note on the same line or space would say otherwise. */
-export function readStaff(c: any): { xml: string; w: number } {
+export function readStaff(c: any, compact?: boolean): { xml: string; w: number } {
   const g = c.clef === 'g', bot = g ? 30 : 18, top = 20, Y = (s: number) => top + 32 - (s - bot) * 4, f = c.fifths || 0, n = Math.abs(f), ns = c.notes;
-  const x0 = Math.max(96, 52 + n * 7 + 30), gap = 30, W = Math.max(170, x0 + gap * (ns.length - 1) + 40);
+  /* the notes start in the same place whatever the key signature (up to four sharps or flats), so nothing moves between turns */
+  const x0 = compact ? Math.max(102, 50 + n * 7 + 24) : Math.max(110, 52 + n * 7 + 30), gap = compact ? 24 : 30, W = Math.max(compact ? 130 : 170, x0 + gap * (ns.length - 1) + (compact ? 30 : 40));
   let s = '';
   for (let l = 0; l < 5; l++) s += L(6, top + l * 8, W - 6, top + l * 8, 'sl');
   s += clefSvg(c.clef, 11, top) + L(6, top, 6, top + 32, 'bl') + L(W - 6, top, W - 6, top + 32, 'bl');

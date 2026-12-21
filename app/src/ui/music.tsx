@@ -54,9 +54,10 @@ export function PianoKeys({ onDown, onUp, a11y }: { onDown: (m: number) => void;
 
 /* the picture of the keys used by teaching mode and the drills: every key can be touched, and dots show what is held.
    It is as wide as the page allows, between 1.7 and 3.6 points per unit, and slides sideways when it does not fit. */
-export function KbPicture({ xml, lo, hi, dots, onDown, onUp, centre }: { xml: string; lo: number; hi: number; dots: { use: () => Set<number> }; onDown: (m: number) => boolean | void; onUp: (m: number) => void; centre?: number | null }) {
+export function KbPicture({ xml, lo, hi, dots, onDown, onUp, centre, maxH }: { xml: string; lo: number; hi: number; dots: { use: () => Set<number> }; onDown: (m: number) => boolean | void; onUp: (m: number) => void; centre?: number | null; maxH?: number }) {
   const c = useC(), on = dots.use(), [cw, setCw] = useState(0), fingers = useRef(new Map<any, number>()), sc = useRef<any>(null);
-  const x = kbWidth(lo, hi), w = cw ? Math.max(Math.round(x * 1.7), Math.min(cw, Math.round(x * 3.6))) : 0, h = w * KBH / x, pos = useMemo(() => kbDots(lo, hi), [lo, hi]);
+  /* maxH: no taller than this, but never squeezed below 1.4 times its drawing (or the room there is) */
+  const x = kbWidth(lo, hi), w = !cw ? 0 : maxH ? Math.round(Math.min(cw, x * 3.6, Math.max(maxH * x / KBH, Math.min(cw, x * 1.4)))) : Math.max(Math.round(x * 1.7), Math.min(cw, Math.round(x * 3.6))), h = w * KBH / x, pos = useMemo(() => kbDots(lo, hi), [lo, hi]);
   /* on a narrow screen the keyboard scrolls sideways; start it centred on the chord */
   useEffect(() => { if (w > cw && centre != null) sc.current?.scrollTo({ x: Math.max(0, (centre - lo) / (hi - lo) * w - cw / 2), animated: false }); }, [xml, w, cw]);
   const down = (e: any) => pts(e).forEach((t: any) => { const m = kbKeyAt(lo, hi, t.locationX / w * x, t.locationY / h * KBH); if (m == null) return; if (onDown(m) !== false) fingers.current.set(t.identifier, m); });
