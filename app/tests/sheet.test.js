@@ -186,3 +186,48 @@ test('finds the tricky bars and builds a lesson from them', () => {
   const steps = E.sheetLessonSteps(score, 4, true, { cells: tr.cells.slice(0, 1), layers: true });
   assert.deepStrictEqual(steps.map(s => s.from + ':' + (s.layer || s.hand)), ['5:skel', '5:outline', '5:right', '5:left', '5:both']);
 });
+
+test('brush up offers the refresher that fits the step', () => {
+  const score = E.sheetRead(load('sheet-simple.json'));
+  assert.deepStrictEqual(E.sheetBrushFor(score, { hand: 'right' }), ['treble', 'keysig']);
+  assert.deepStrictEqual(E.sheetBrushFor(score, { hand: 'left' }), ['bass', 'keysig']);
+  assert.deepStrictEqual(E.sheetBrushFor(score, { hand: 'both', layer: 'skel' }), ['chords', 'treble', 'bass', 'keysig']);
+  assert.deepStrictEqual(E.sheetBrushFor(score, { hand: 'left', lh: 'shell' }), ['voicing', 'bass', 'keysig']);
+  /* away from a lesson every topic is there, the ones the settings point to first */
+  assert.deepStrictEqual(E.sheetBrushFor(score, { chords: 'sym' }), ['chords', 'treble', 'bass', 'keysig', 'voicing']);
+});
+
+test('brush up cards: clef notes from the music, key signatures, chords and voicings with near-miss options', () => {
+  const score = E.sheetRead(load('sheet-repeats.json')), harm = E.sheetHarmony(score, 0), r = rng(11);
+  const own = new Set(score.measures.slice(0, 2).flatMap(m => m.notes.filter(n => n.staff === 1).map(n => n.midi)));
+  const bass = E.sheetBrushCards(score, 'bass', { from: 0, count: 2 }, r);
+  assert.strictEqual(bass.length, 8);
+  bass.forEach(c => {
+    assert.strictEqual(c.clef, 'f');
+    assert.ok(c.d >= 13 && c.d <= 30, 'on or near the bass staff');
+    assert.strictEqual(new Set(c.options).size, 4);
+    assert.ok(c.options.includes(c.answer));
+    assert.strictEqual(c.answer, E.sheetNoteName({ d: c.d, midi: c.midi }));
+  });
+  assert.ok(bass.some(c => own.has(c.midi)), 'some notes come from the left hand of these bars');
+  /* B flat major: the signature's own key first, then its notes */
+  const ks = E.sheetBrushCards(score, 'keysig', {}, r);
+  assert.strictEqual(ks[0].answer, 'B♭ major');
+  assert.ok(ks[0].options.includes('F major') && ks[0].options.includes('E♭ major'));
+  assert.strictEqual(ks[1].answer, 'B♭ E♭');
+  const ch = E.sheetBrushCards(score, 'chords', { from: 0, count: 4, harm }, r);
+  assert.ok(ch.length >= 2);
+  const f7 = ch.find(c => c.sym === 'F7');
+  assert.ok(f7, 'the V7 in these bars');
+  assert.strictEqual(f7.answer, 'F A C E♭');
+  assert.ok(f7.options.includes('F A♭ C E♭') && f7.options.includes('F A C E'), 'wrong 3rd and wrong 7th');
+  assert.strictEqual(E.sheetBrushHeld(f7, [53, 69, 72, 75]), 'yes');
+  assert.strictEqual(E.sheetBrushHeld(f7, [65, 69]), 'wait');
+  assert.strictEqual(E.sheetBrushHeld(f7, [65, 68, 72, 75]), 'no');
+  const vo = E.sheetBrushCards(score, 'voicing', { from: 0, count: 4, harm, lh: 'shell' }, r);
+  vo.forEach(c => {
+    assert.strictEqual(E.sheetBrushHeld(c, c.midis), 'yes');
+    assert.strictEqual(E.sheetBrushHeld(c, c.midis.slice(1).concat(c.midis[0] + 12)), 'no', 'a voicing needs its own bottom note');
+  });
+  assert.strictEqual(vo.find(c => c.sym === 'F7').as, 'F7');
+});
