@@ -27,7 +27,7 @@ export function tone(midi: number, when?: number, dur?: number, vel?: number) {
 /* ---------- instruments: synthesized on the device, no sample files ---------- */
 export const INSTRUMENTS: Record<string, string> = { piano: 'Piano', epiano: 'Electric piano', organ: 'Organ', strings: 'Strings', vibes: 'Vibraphone', pluck: 'Plucked', simple: 'Simple tone' };
 /* ---------- sampled pianos: recordings pulled from public hosts on first use, then kept on this device ---------- */
-const GLEITZ = 'https://gleitz.github.io/midi-js-soundfonts/';
+export const GLEITZ = 'https://gleitz.github.io/midi-js-soundfonts/';
 export const SAMPLED: Record<string, { name: string; base?: string; url?: string; gain: number }> = {
   salamander: { name: 'Grand piano, Salamander', base: 'https://tonejs.github.io/audio/salamander/', gain: 1.7 },
   fluid: { name: 'Grand piano, FluidR3', url: GLEITZ + 'FluidR3_GM/acoustic_grand_piano-mp3.js', gain: 1.3 },
@@ -46,27 +46,27 @@ export const BANK: Record<string, any> = {};
 
 /* downloaded recordings are kept as files in the app's cache folder, one per note */
 const sampleFile = (id: string, m: number) => new File(Paths.cache, 'cv-sample-' + id + '-' + m + '.mp3');
-const hasFile = (f: any) => { try { return !!f.exists && (f.size == null || f.size > 0); } catch (e) { return false; } };
-async function fetchBytes(url: string): Promise<Uint8Array> {
+export const hasFile = (f: any) => { try { return !!f.exists && (f.size == null || f.size > 0); } catch (e) { return false; } };
+export async function fetchBytes(url: string): Promise<Uint8Array> {
   const r = await fetch(url);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return new Uint8Array(await r.arrayBuffer());
 }
-async function keep(f: any, u8: Uint8Array) { try { if (!f.exists) f.create(); await f.write(u8); } catch (e) {} }
-function b64Bytes(b64: string): Uint8Array {
+export async function keep(f: any, u8: Uint8Array) { try { if (!f.exists) f.create(); await f.write(u8); } catch (e) {} }
+export function b64Bytes(b64: string): Uint8Array {
   const bin = atob(b64), u = new Uint8Array(bin.length);
   for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
   return u;
 }
 /* keep memory down: one channel, at most six seconds per note */
-function trimMono(a: any, ab: any) {
+export function trimMono(a: any, ab: any) {
   const n = Math.min(ab.length, Math.floor(ab.sampleRate * 6)), out = a.createBuffer(1, n, ab.sampleRate), d = new Float32Array(n);
   const c0 = ab.getChannelData(0), c1 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : null, fade = Math.min(n, Math.floor(ab.sampleRate * .3)), cut = ab.length > n;
   for (let i = 0; i < n; i++) { let v = c1 ? (c0[i] + c1[i]) / 2 : c0[i]; if (cut && i > n - fade) v *= (n - i) / fade; d[i] = v; }
   out.copyToChannel(d, 0);
   return out;
 }
-const decodeBytes = (a: any, u8: Uint8Array) => a.decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
+export const decodeBytes = (a: any, u8: Uint8Array) => a.decodeAudioData(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
 /* every third note is enough; the notes between are the nearest recording played slightly faster or slower */
 export function loadBank(id: string): Promise<void> | undefined {
   const a = audio(), def = SAMPLED[id];
@@ -129,7 +129,7 @@ function playSample(a: any, bank: any, def: any, midi: number, t: number, dur: n
 }
 let fx: any = null;
 export const fxNoise = () => fx && fx.noise;
-function filled(a: any, channels: number, n: number, fn: (i: number, c: number) => number) {
+export function filled(a: any, channels: number, n: number, fn: (i: number, c: number) => number) {
   const b = a.createBuffer(channels, n, a.sampleRate);
   for (let c = 0; c < channels; c++) { const d = new Float32Array(n); for (let i = 0; i < n; i++) d[i] = fn(i, c); b.copyToChannel(d, c); }
   return b;
