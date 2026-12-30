@@ -1409,6 +1409,42 @@ const LH_PATTERNS={
   sync:{short:'sync',name:'Syncopated, 1 and the "and" of 2',tones:['R','5','8'],beats:[0,1.5,3]}
 };
 const LH_PROG=[0,4,5,3];
+/* major triads round the circle of 4ths with quiet hands: each pair of chords keeps its shared note on one key and moves the other
+   two by step, so the hand drifts down a whole step per pair and never jumps. The shape a run starts in decides the shape it lands in:
+   root position goes to 2nd inversion, 1st inversion to root position, 2nd inversion to 1st. Thirteen chords bring it back to where
+   it began, an octave down. Six chords come up in each shape; starting a half step higher swaps them and covers the other six. */
+const CIRCLE_SHAPES={
+  root:{a:[0,4,7],b:[7,12,16],lo:60,word:'root position',to:'2nd inversion',keep:'bottom'},
+  first:{a:[4,7,12],b:[12,16,19],lo:64,word:'1st inversion',to:'root position',keep:'top'},
+  second:{a:[7,12,16],b:[4,7,12],lo:67,word:'2nd inversion',to:'1st inversion',keep:'middle'}
+};
+const CIRCLE_FING={rh:{root:'Fingers 1 2 4 on both shapes; the thumb holds the shared note.',first:'Fingers 1 2 5, then 1 3 5; the little finger holds the shared note.',second:'Fingers 1 2 4, then 1 2 5; the index finger stays put like an anchor.'},
+  lh:{root:'Fingers 5 3 1, then 5 2 1; the little finger holds the shared note.'}};
+const CIRCLES={};
+[['rh','Right hand','RH'],['lh','Left hand','LH']].forEach(h=>['root','first','second'].forEach(k=>{
+  CIRCLES[h[0]+k]={name:h[1]+', from '+CIRCLE_SHAPES[k].word,hand:h[0],from:k,short:h[2]+' '+{root:'root',first:'1st',second:'2nd'}[k]};
+}));
+function circleChords(tonic,from,hand){
+  const sh=CIRCLE_SHAPES[from],out=[];
+  for(let j=0;j<13;j++){
+    const pc=mod(tonic+5*j,12),steps=(j%2?sh.b:sh.a).map(x=>mod(x,12)),nm=drillLetters(MAJ_TONIC[pc],pc,[0,4,7],[0,2,4]);
+    /* the first shape of pair k starts k whole steps down; the second shape keeps one of its notes */
+    const lo=sh.lo+mod(tonic,12)-2*(j>>1),bottom=j%2?lo+{root:0,first:1,second:2}[from]:lo;
+    const notes=[bottom];for(let i=1;i<3;i++)notes.push(bottom+mod(steps[i]-steps[0],12));
+    const idx=steps.map(x=>[0,4,7].indexOf(x)),names=idx.map(i=>nm[i]),short=nm[0]+(idx[0]?'/'+names[0]:'');
+    out.push({tonic:pc,exact:true,rn:nm[0],label:nm[0]+' major',short,notes,names,roles:idx.map(i=>['root','3rd','5th'][i]),hands:notes.map(()=>hand),
+      offs:steps,lay:names.join(' ')+', '+nameOct(names[0],notes[0])+' at the bottom'});
+  }
+  return out;
+}
+/* one hand plays a line while the other plays the quiet-hands chords, a bar each. steps: half steps above the chord's root,
+   one list for the first chord of each pair and one for the second. The chords are let through but not judged. */
+const CIRCLE_LINES={
+  bass:{name:'Left-hand bass, 1 3 5 in a 3+3+2 rhythm',title:'Bass line 1 3 5',short:'bass',hand:'lh',steps:[[0,4,7],[0,4,7]],beats:[0,1.5,3]},
+  pass:{name:'Right-hand melody, 2 1 2 3',title:'Melody 2 1 2 3',short:'2123',hand:'rh',steps:[[2,0,2,4],[2,0,2,4]],beats:[0,1,2,3]},
+  bend:{name:'Right-hand melody, 4 3 ♭3 3 then 2 1 2 3',title:'Melody 4 3 ♭3 3, 2 1 2 3',short:'43♭33',hand:'rh',steps:[[5,4,3,4],[2,0,2,4]],beats:[0,1,2,3]}
+};
+const LINE_LETTER={0:0,2:1,3:2,4:2,5:3,7:4};
 const EAR={maj:TRIADS.maj,min:TRIADS.min,dim:TRIADS.dim,aug:TRIADS.aug,maj7:SEVENTHS.maj7,dom7:SEVENTHS.dom7,min7:SEVENTHS.min7,hdim:SEVENTHS.hdim};
 /* what chord a set of pitch classes makes, if it is one of the triads or sevenths: {root, q} or null */
 function chordOf(pcs){
@@ -1465,6 +1501,8 @@ const DRILLS={
   walk:{name:'Diatonic seventh chords',help:'Play the seventh chord on each note of the major key in turn: Imaj7, ii7, iii7, IVmaj7, V7, vi7 and vii half-diminished, then back down if chosen. Any octave and any inversion; each one counts once all four notes are down together. The chord names are hidden until you play them.',noun:'walk',chord:true,seq:true,variants:WALKS,defaults:['updown']},
   ear:{name:'Chord quality by ear',help:'The page plays a chord. Play back a chord of the same kind on any root: major, minor, diminished or augmented, and the seventh chords if chosen. Hear it as often as you like. A chord of a different kind is a slip, and the page tells you what you played. Show the notes gives the answer away.',noun:'chord',chord:true,ear:true,variants:EAR,defaults:['maj','min']},
   lh:{name:'Left-hand patterns in time',help:'Play the pattern in the left hand over I–V–vi–IV, one bar per chord and one note per beat, any octave. The first note starts a click at the tempo chosen; each note after that should land on its beat. More than a quarter of a beat early or late is a slip, and so is a wrong note. Hear it plays the whole pattern in time first.',noun:'pattern',time:true,variants:LH_PATTERNS,defaults:['r5','r585']},
+  circle:{name:'Quiet hands: triads round the circle of 4ths',help:'Major triads round the circle of 4ths, C F B♭ E♭ and on, without the hand jumping. Each pair of chords shares a note: keep it on its key and move the other two by step. That is voice leading. Root position leads to a 2nd inversion, 1st inversion to root position, and 2nd inversion to 1st, and each pair sits a whole step below the last. A run is thirteen chords and ends where it began, an octave down. Starting on D♭ covers the shapes that starting on C leaves out. Each note has one right key, so a wrong octave is a slip. Start at four beats a chord and go slowly enough that you cannot make a mistake, then two beats, then one. The first chord starts the click, and a chord more than a quarter of a beat off is a slip; choose No click to take your own time. Learn it in each hand. Show the notes lights the chord and gives the fingers.',noun:'run',chord:true,seq:true,exact:true,pulse:true,starts:[0,1],variants:CIRCLES,defaults:['rhroot'],range:[48,84]},
+  lines:{name:'Lines over the circle of 4ths',help:'The quiet-hands triads in one hand and a line in the other, one bar a chord, round the circle of 4ths. The bass line stays in root position while the right hand voice leads: root on 1, 3rd on the "and" of 2, 5th on 4. The melodies go in the right hand over the left-hand chords: 2 1 2 3 passes through the 2nd of each chord, and 4 3 ♭3 3 bends into the 3rd from both sides before moving on. A note outside the chord wants to resolve to one inside it. Only the line is checked, in any octave, for the right notes on the right beats; the chords are let through when they are at the keys shown, so learn the line alone and then add the other hand. The first note of the line starts the click. Hear it plays both hands.',noun:'line',time:true,starts:[0,1],variants:CIRCLE_LINES,defaults:['bass','pass'],range:[31,84]},
   rootless:{name:'Rootless voicings',noun:'voicing',chord:true,exact:true,variants:ROOTLESS,defaults:['m9a','d9b','M9a'],range:[48,77]},
   pentmaj:{name:'Major pentatonic scales',help:'Start on the first note in any octave and play up the five note scale. The major pentatonic is the major scale without its 4th and 7th.',noun:'scale',steps:[0,2,4,7,9,12],letters:[[0,1,2,4,5,7]],label:t=>MAJ_TONIC[t]+' major pentatonic',tonicName:t=>MAJ_TONIC[t]},
   pentmin:{name:'Minor pentatonic scales',help:'Start on the first note in any octave and play up the five note scale. The minor pentatonic is the natural minor scale without its 2nd and 6th, and is the same set of notes as the major pentatonic a minor 3rd up.',noun:'scale',steps:[0,3,5,7,10,12],letters:[[0,2,3,4,6,7]],label:t=>MIN_TONIC[t]+' minor pentatonic',tonicName:t=>MIN_TONIC[t]},
@@ -1473,7 +1511,7 @@ const DRILLS={
   blues:{name:'Blues scales',help:'Start on the first note in any octave and play up the scale. The blues scale is the minor pentatonic with one extra note, the flattened 5th, between the 4th and the 5th.',noun:'scale',steps:[0,3,5,6,7,10,12],letters:[[0,2,3,4,4,6,7],[0,2,3,3,4,6,7]],label:t=>MIN_TONIC[t]+' blues',tonicName:t=>MIN_TONIC[t]}
 };
 /* the order to learn them in, following the roadmap: reading the staff, scales and triads, chords in a key, then sevenths and shells, minor, colour and ear */
-const DRILL_LEARN=['treble','bass','major','blacks','triads','flash','numbers','progs','lh','sevenths','walk','shells','chains','natminor','harminor','rootless','ear','pentmaj','pentmin','blues'];
+const DRILL_LEARN=['treble','bass','major','blacks','triads','flash','numbers','progs','circle','lines','lh','sevenths','walk','shells','chains','natminor','harminor','rootless','ear','pentmaj','pentmin','blues'];
 const DRILL_ORDERS={fifths:[0,7,2,9,4,11,6,1,8,3,10,5],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const ORDINALS=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
 const isBlackPc=pc=>[1,3,6,8,10].includes(mod(pc,12));
@@ -1504,7 +1542,7 @@ function drillTonics(kind,tonics){
 }
 /* everything the drill can ask for, as keys, in the order it will ask. Scales: "7". Chords: "7:min". */
 function drillKeys(kind,order,quals,tonics){
-  const d=DRILLS[kind],pick=drillTonics(kind,tonics),roots=(DRILL_ORDERS[order]||DRILL_ORDERS.fifths).filter(t=>!pick||pick.includes(t));
+  const d=DRILLS[kind],pick=drillTonics(kind,tonics),roots=(DRILL_ORDERS[order]||DRILL_ORDERS.fifths).filter(t=>(!pick||pick.includes(t))&&(!d.starts||d.starts.includes(t)));
   if(d.read){   /* notes: "d:accidental:signature", low to high */
     const seen=new Set(),out=[];
     drillQuals(kind,quals).forEach(q=>d.variants[q].notes.forEach(n=>{const k=n.join(':');if(!seen.has(k)){seen.add(k);out.push(n);}}));
@@ -1532,6 +1570,24 @@ function drillItem(kind,key,dir){
       const ch=keyChord(tonic,c.d,3);
       return Object.assign(base,{chord:true,hide:true,label:c.name+' in '+key,short:MAJ_TONIC[tonic]+' '+c.name,said:c.name+' in '+key+', '+ch.label,inWhat:'the '+c.name+' chord of '+key,
         offs:ch.offs,names:ch.names,deg:[0,1,2],fing:d.fing,tip:'The '+c.name+' chord of '+key+' is '+ch.label+': '+join(ch.names)+'.'});
+    }
+    if(d.starts){
+      const from=MAJ_TONIC[tonic],rh=d.time?c.hand==='rh':false,chords=circleChords(tonic,c.from||'root',d.time?(rh?'lh':'rh'):c.hand);
+      if(d.pulse){
+        const sh=CIRCLE_SHAPES[c.from],f=CIRCLE_FING[c.hand][c.from];
+        return Object.assign(base,{chord:true,seq:chords,exact:true,pulse:true,label:'Circle of 4ths from '+from+', '+(c.hand==='rh'?'right':'left')+' hand from '+sh.word,short:from+' '+c.short,
+          offs:[].concat(...chords.map(x=>x.offs)),names:[],ask:'Play these chords in order, each at its own keys, without your hand jumping',
+          listen:'Listening. Start with '+chords[0].label+' in '+sh.word+': '+chords[0].lay+'.',
+          tip:sh.word[0].toUpperCase()+sh.word.slice(1)+' to '+sh.to+' and back. In each pair the '+sh.keep+' note stays on its key. '+(f||'The left hand mirrors the right, so work out which finger can hold the shared note.')});
+      }
+      const offs=[],names=[],beats=[],lhNotes=[];
+      chords.forEach((ch,b)=>{
+        const st=c.steps[b%2],nm=drillLetters(ch.rn,ch.tonic,st,st.map(x=>LINE_LETTER[x])),lo=rh?68:31,root=lo+mod(ch.tonic-lo,12);
+        st.forEach((x,i)=>{offs.push(ch.tonic-tonic+x);names.push(nm[i]);beats.push(b*4+c.beats[i]);lhNotes.push(root+x);});
+      });
+      return Object.assign(base,{time:true,hand:c.hand,comp:chords.map(x=>x.notes),label:c.title+' from '+from,short:from+' '+c.short,offs,names,beats,lhNotes,bars:chords.map(x=>x.rn),per:c.beats.length,deg:names.map((_,i)=>i),
+        ask:rh?'Play this melody in the right hand, in time; the chords go in the left':'Play this bass line in the left hand, in time; the chords go in the right',
+        tip:(rh?'Left':'Right')+' hand chords: '+chords.slice(0,4).map(x=>x.short+' ('+x.names.join(' ')+')').join(', ')+' and on round the circle, one bar each.'});
     }
     if(d.seq){
       const subs=d.exact?chainVoicing(tonic,c.form):c.degs.map(g=>{const ch=keyChord(tonic,g,c.size);return {tonic,offs:ch.offs,names:ch.names,rn:ch.rn,label:ch.label,short:ch.short};});
@@ -1699,6 +1755,23 @@ function drillSeqFeed(item,st,held,midi){
   if(st.j<item.seq.length-1){st.j++;st.sub=drillStart();st.have=[];return {type:'step',j:st.j,inv:r.inv};}
   st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:r.inv};
 }
+/* a run of chords against a click: the first chord starts the beat and each one after it is due per beats later. A chord lands when its
+   last key goes down, even if a key from the chord before is still coming up. Off by more than a quarter of a beat is a slip, more than
+   a beat and the click is taken up again from that chord. per 0 is no click. */
+function drillPulseFeed(item,st,held,midi,t,beatMs,per){
+  if(midi!=null&&!st.done)st.hit=t;
+  const r=drillSeqFeed(item,st,held,midi);
+  if(!per||(r.type!=='step'&&r.type!=='done'))return r;
+  const k=r.type==='done'?item.seq.length-1:r.j-1;
+  let off=0,lost=false;
+  if(st.t0==null)st.t0=st.hit-k*per*beatMs;
+  else{
+    off=(st.hit-(st.t0+k*per*beatMs))/beatMs;
+    if(Math.abs(off)>.25){st.slips++;st.late=(st.late||0)+1;}
+    if(Math.abs(off)>1){lost=true;st.t0=st.hit-k*per*beatMs;}
+  }
+  return Object.assign({},r,{start:k===0,lost,off,timing:Math.abs(off)>.25?(off>0?'late':'early'):null},r.type==='done'?{clean:!st.slips,slips:st.slips}:{});
+}
 /* the closest way through a progression: each chord takes the inversion nearest the one before. Used to play it and to draw it. */
 function leadVoicings(subs){
   const out=[];
@@ -1755,6 +1828,10 @@ function drillEarFeed(item,st,held,midi){
    More than a quarter of a beat off is a slip. More than a beat off and the beat is taken up again from that note. */
 function drillTimeFeed(item,st,midi,t,beatMs){
   if(st.done)return {type:'ignore'};
+  if(item.comp&&midi!==item.lhNotes[st.i]){   /* the other hand's chord, in this bar or either side of it, is not part of the line */
+    const b=Math.floor(item.beats[st.i]/4);
+    if([b-1,b,b+1].some(x=>item.comp[x]&&item.comp[x].includes(midi)))return {type:'ignore'};
+  }
   const pc=mod(midi,12),want=mod(item.tonic+item.offs[st.i],12);
   if(pc!==want){st.slips++;st.miss[st.i]=(st.miss[st.i]||0)+1;return {type:'slip',i:st.i,pc,want};}
   let off=0,lost=false;
@@ -2928,4 +3005,4 @@ function sheetBrushHeld(card,notes){
   if(!same)return 'no';
   return card.type==='voicing'&&mod(Math.min(...notes),12)!==card.low?'no':'yes';
 }
-module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,READ_HELP,READ_MARKS,READ_SIG,READ_SIG_NAME,READ_STEP,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ACC,SHEET_ALT,SHEET_BQ,SHEET_BRUSH,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SIG_MAJ,SHEET_SIG_MIN,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillQuals,drillReadFeed,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,readMidi,readPhrase,readSets,readTip,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetBrushCards,sheetBrushFor,sheetBrushHeld,sheetDegName,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
+module.exports={ACC_OF,ACC_SYM,ADD_NAME,AUG_TONIC,BLACK_KEYS,CHAINS,CIRCLES,CIRCLE_FING,CIRCLE_LINES,CIRCLE_SHAPES,DEGREES,DEG_STEP,DRILLS,DRILL_LEARN,DRILL_ORDERS,EAR,FIFTHS,FIFTHS_ORDER,FIT,FLASH,FLAT,FLATS,FLAT_ORDER,FL_SEVENTH_Q,FL_TRIAD_Q,GENRES,GM_FAM,HARMONY,INVERSIONS,INV_NAME,INV_SHORT,IV,IV_A,IV_NUM,IV_SOUND,KEY_PATHS,KEY_PATH_ORDER,KS_MAJ,KS_MIN,LESSONS,LESSON_251,LESSON_IV,LESSON_ZAN,LETTERS,LETTER_PC,LH_PATTERNS,LH_PROG,LINE_LETTER,MAJ_STEPS,MAJ_TONIC,MASTERY,MIN_TONIC,MOVE,ORDINALS,PROGS,QUAL_OF,READ_HELP,READ_MARKS,READ_SIG,READ_SIG_NAME,READ_STEP,RN,RN_MAJ,RN_SUFFIX,ROMAN,ROOTLESS,SCALES,SCALE_FING_MAJ,SCALE_FING_MIN,SEVENTHS,SHARP,SHARPS,SHARP_ORDER,SHEET_ACC,SHEET_ALT,SHEET_BQ,SHEET_BRUSH,SHEET_CHORDS,SHEET_CLEF,SHEET_FONT,SHEET_REST,SHEET_RN_SUF,SHEET_SCALE,SHEET_SIG_MAJ,SHEET_SIG_MIN,SHEET_SMUFL,SHEET_SONATA,SHEET_STEP,SHEET_SYM,SHELLS,STRATEGIES,TEACH,TEACH_IDEAS,TEACH_IDEAS_IV,TEACH_IDEAS_ZAN,TEMPL,TONE_NAME,TRI,TRIADS,UPPER,VALS,WALKS,analyze,atOrAbove,below,candidates,carryTarget,chainVoicing,chordAt,chordIv,chordOf,chordPart,circleChords,clamp,cleanMelody,color,corr,decimate,describeAdds,detectKey,detectMeter,done,drillChordFeed,drillEarFeed,drillEase,drillFeed,drillItem,drillKept,drillKeys,drillLearn,drillLetters,drillLevel,drillMastery,drillNext,drillPace,drillPick,drillProblems,drillPulseFeed,drillQuals,drillReadFeed,drillScore,drillSeqFeed,drillSetFeed,drillShapeFeed,drillShellFeed,drillSpell,drillStart,drillTimeFeed,drillTonics,drillWeakest,drillWeights,estimateBeat,fifth,fingerUp,fingering,fit,flBase,flOptions,flScaleNames,flShuffle,flWrongLists,flashCard,flashDecks,flashKeys,focusNext,focusStart,harmonize,hzToMidi,invNotes,isBlackPc,ivSpell,keyChord,keyName,keySig,keySigOf,leadVoicings,maj,makeKey,makeShift,metroTake,mod,nameNudge,nameOct,namePc,nameRespell,ninth,noteName,notesFromFrames,okAt,parseMidi,partNotes,pathPick,pcName,pickTarget,pitchOf,playedVoicing,prep,quantize,rateParts,readMidi,readPhrase,readSets,readTip,roman,rootlessVoicing,segment,seventh,sheetArrange,sheetBestChord,sheetBrushCards,sheetBrushFor,sheetBrushHeld,sheetDegName,sheetExtract,sheetFit,sheetHarmony,sheetJudge,sheetKey,sheetLessonSteps,sheetLhVoicing,sheetNoteName,sheetOrder,sheetPage,sheetQuiz,sheetRead,sheetRoman,sheetSym,sheetTimeline,sheetTricky,sheetWords,shellVoicing,sigText,skyline,songInput,songMeter,songSegments,spName,spell,spellChord,spellRoot,splitDur,symbol,teachIntervals,teachLesson,teachPool,teachSteps,teachZanarkand,third,trans,uniq,vAdd9,vClose,vDrop2,vExtended,vFourPart,vQuartal,vRootless,vShell,vTriad,vUpper};
