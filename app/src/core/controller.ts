@@ -916,10 +916,11 @@ function dCur() {
 }
 const dBeatMs = () => 60000 / DR.bpm;
 /* the click for a pattern in time: from the first note, through to the end of the last bar */
-function drillClicks(t0: number) {
+function drillClicks(t0: number, ding?: boolean) {
   const a = audio(); if (!a || !DR.item || !(DR.item.time || DR.item.pulse && DR.pulse)) return;
   drillClicksStop();
   const q = dBeatMs() / 1000, at = a.currentTime + (t0 - now()) / 1000, n = DR.item.time ? Math.ceil(DR.item.beats[DR.item.beats.length - 1]) + 1 : (DR.item.seq.length - 1) * DR.pulse + 1;
+  if (ding) mtClick(a, a.currentTime + .005, true);   /* on the key itself */
   for (let k = 1; k < n; k++) { const t = at + k * q; if (t > a.currentTime) mtClick(a, t, k % 4 === 0); }
 }
 function drillClicksStop() { const ac = getAc(); if (ac) mtCancel(ac); }
@@ -1124,7 +1125,7 @@ function drillNote(midi: number, on: boolean) {
   if (it.chord) {
     const feed = it.pulse ? (a: any, b: any, c: any, m: any) => drillPulseFeed(a, b, c, m, now(), dBeatMs(), DR.pulse) : it.seq ? drillSeqFeed : it.ear ? drillEarFeed : it.shape ? drillShapeFeed : it.exact ? drillShellFeed : drillChordFeed;
     r = feed(it, DR.st, Array.from(DR.held), on ? midi : null); if (r.type === 'slip' || r.type === 'wrong' || r.timing) DR.pslips++;
-    if (r.start || r.lost) drillClicks(DR.st.t0);
+    if (r.start || r.lost) drillClicks(DR.st.t0, r.start);
     if (r.type === 'done' && it.pulse) drillClicksStop();
     const c = it.seq ? it.seq[r.type === 'step' ? r.j - 1 : Math.min(DR.st.j || 0, it.seq.length - 1)] : it, cf = { flats: c.names.some((x: string) => x.includes('♭')) }, n = (c.notes || c.offs).length;
     if (r.type === 'ignore') { if (!DR.st.done) drillSlots(); return; }

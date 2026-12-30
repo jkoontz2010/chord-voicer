@@ -92,6 +92,14 @@ test('the circle of 4ths keeps the shared note and moves the hand by step', () =
     return r;
   };
   same([run(4, 0).type, run(4, 0).clean, run(4, 200).clean, run(4, 400).clean, run(4, 400).slips, run(0, 9999).clean], ['done', true, true, false, 1, true]);
+  /* the first key pressed starts the click, before the chord is complete, and the beat counts from it */
+  const c1 = drillItem('circle', '0:rhroot', 'up'), s1 = drillStart(), n = c1.seq.map(c => c.notes);
+  same([drillPulseFeed(c1, s1, [n[0][0]], n[0][0], 100, 1000, 4).start, s1.t0], [true, 100]);
+  same(drillPulseFeed(c1, s1, n[0].slice(0, 2), n[0][1], 400, 1000, 4).start, false);
+  same(drillPulseFeed(c1, s1, n[0], n[0][2], 700, 1000, 4).timing, null);
+  let r1; n[1].forEach((m, i) => { r1 = drillPulseFeed(c1, s1, n[1].slice(0, i + 1), m, 4100, 1000, 4); });
+  same([r1.type, r1.off, r1.timing], ['step', 0, null]);
+  same(drillPulseFeed(c1, drillStart(), [n[0][0]], n[0][0], 100, 1000, 0).start, false);
   /* the other hand's chords pass through a line without counting */
   const it = drillItem('lines', '0:pass', 'up'), st = drillStart();
   same(it.comp[0].map(m => drillTimeFeed(it, st, m, 0, 500).type), ['ignore', 'ignore', 'ignore']);
