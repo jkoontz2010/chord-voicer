@@ -1814,22 +1814,23 @@ function drillSeqFeed(item,st,held,midi){
   if(st.j<item.seq.length-1){st.j++;st.sub=drillStart();st.have=[];return {type:'step',j:st.j,inv:r.inv};}
   st.done=true;return {type:'done',clean:!st.slips,slips:st.slips,inv:r.inv};
 }
-/* a run of chords against a click: the first chord starts the beat and each one after it is due per beats later. A chord lands when its
+/* a run of chords against a click: the first key pressed starts the beat, and each chord after the first is due per beats later. A chord lands when its
    last key goes down, even if a key from the chord before is still coming up. Off by more than a quarter of a beat is a slip, more than
    a beat and the click is taken up again from that chord. per 0 is no click. */
 function drillPulseFeed(item,st,held,midi,t,beatMs,per){
   if(midi!=null&&!st.done)st.hit=t;
-  const r=drillSeqFeed(item,st,held,midi);
+  const start=!!per&&midi!=null&&!st.done&&st.t0==null;
+  if(start)st.t0=t;
+  const r=Object.assign({},drillSeqFeed(item,st,held,midi),{start});
   if(!per||(r.type!=='step'&&r.type!=='done'))return r;
   const k=r.type==='done'?item.seq.length-1:r.j-1;
   let off=0,lost=false;
-  if(st.t0==null)st.t0=st.hit-k*per*beatMs;
-  else{
+  if(k>0){   /* the first chord sets the beat, so it cannot be late */
     off=(st.hit-(st.t0+k*per*beatMs))/beatMs;
     if(Math.abs(off)>.25){st.slips++;st.late=(st.late||0)+1;}
     if(Math.abs(off)>1){lost=true;st.t0=st.hit-k*per*beatMs;}
   }
-  return Object.assign({},r,{start:k===0,lost,off,timing:Math.abs(off)>.25?(off>0?'late':'early'):null},r.type==='done'?{clean:!st.slips,slips:st.slips}:{});
+  return Object.assign({},r,{lost,off,timing:Math.abs(off)>.25?(off>0?'late':'early'):null},r.type==='done'?{clean:!st.slips,slips:st.slips}:{});
 }
 /* the closest way through a progression: each chord takes the inversion nearest the one before. Used to play it and to draw it. */
 function leadVoicings(subs){
