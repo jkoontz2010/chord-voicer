@@ -100,6 +100,22 @@ test('the circle of 4ths keeps the shared note and moves the hand by step', () =
   assert.strictEqual(Object.keys(CIRCLES).length + Object.keys(CIRCLE_LINES).length, 9);
 });
 
+test('every drill has a trick, help and a first message', () => {
+  for (const k of Object.keys(app.DRILLS)) for (const key of app.drillKeys(k)) {
+    const it = app.drillItem(k, key, 'up');
+    for (const t of [app.drillTrick(it), app.drillHelp(k), app.drillAsk(it, 'up'), app.drillPrompt(it, 4)]) assert.ok(t && !/undefined|NaN/.test(t), k + ' ' + key + ': ' + t);
+  }
+});
+
+test('the play list covers a run in beats', () => {
+  const run = app.drillPlayList(app.drillItem('circle', '0:rhroot', 'up'), 2);
+  same([run.beats, run.ev.length, run.ev[1].at, run.click], [26, 13, 2, true]);
+  same([app.drillPlayList(app.drillItem('circle', '0:rhroot', 'up'), 0).click, app.drillPlayList(app.drillItem('progs', '0:p251', 'up'), 4).ev[2].at], [false, 4]);
+  const line = app.drillPlayList(app.drillItem('lines', '0:bass', 'up'), 4);
+  same([line.beats, line.ev.filter(e => !e.soft).length, line.ev.filter(e => e.soft).length], [52, 39, 13]);
+  line.ev.forEach((e, i) => assert.ok(e.len > 0 && (!i || e.at >= line.ev[i - 1].at)));
+});
+
 test('the reading drills put each note at its own key', () => {
   const { DRILLS, drillKeys, drillItem, drillStart, drillReadFeed } = app;
   const all = k => Object.keys(DRILLS[k].variants);
