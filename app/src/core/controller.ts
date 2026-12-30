@@ -17,7 +17,7 @@ import { XP, xNoteOn, xNoteOff, xMidi } from './explore';
 const { GENRES, STRATEGIES, HARMONY, analyze, metroTake, cleanMelody, noteName, makeKey, symbol, mod, clamp, pitchOf, decimate, hzToMidi, notesFromFrames,
   parseMidi, rateParts, songInput, partNotes, chordPart, TEACH, LESSONS, LESSON_251, teachSteps, TEACH_IDEAS, TEACH_IDEAS_IV, TEACH_IDEAS_ZAN, FIFTHS_ORDER,
   DRILLS, DRILL_LEARN, DRILL_ORDERS, ROOTLESS, INVERSIONS, ORDINALS, EAR, MAJ_TONIC, pcName, nameOct, keyChord,
-  drillQuals, drillTonics, drillKeys, drillItem, drillStart, drillFeed, drillChordFeed, drillSetFeed, drillSeqFeed, drillEarFeed, drillShapeFeed, drillShellFeed, drillTimeFeed, drillReadFeed, readPhrase,
+  drillQuals, drillTonics, drillKeys, drillItem, drillStart, drillFeed, drillChordFeed, drillSetFeed, drillSeqFeed, drillEarFeed, drillShapeFeed, drillShellFeed, drillTimeFeed, drillPulseFeed, drillReadFeed, readPhrase,
   drillNext, drillPick, drillEase, drillMastery, drillLevel, drillPace, drillLearn, drillProblems, drillWeakest, drillKept, focusStart, focusNext,
   FLASH, KEY_PATHS, KEY_PATH_ORDER, flashDecks, flashKeys, flashCard } = E;
 
@@ -855,20 +855,21 @@ export const teach = {
 
 /* ---------- drills: name it, listen, confirm ---------- */
 const DKEY = 'chordVoicer.drill', DLO = 53, DHI = 77;
-export const DR: any = { open: false, go: null, bpm: 80, clicks: [], focus: null, cool: 0, fnote: '', kind: 'major', order: 'smart', stats: {}, recent: [], t0: 0, pslips: 0, scored: false, dir: 'up', show: false, done: {}, cur: '0', plen: 1, phr: null, keep: false, quals: null, tonics: null, rearm: false, settle: null, item: null, st: null, wait: null, hear: [], held: new Set(), latch: new Set() };
+export const DR: any = { open: false, go: null, bpm: 80, pulse: 4, clicks: [], focus: null, cool: 0, fnote: '', kind: 'major', order: 'smart', stats: {}, recent: [], t0: 0, pslips: 0, scored: false, dir: 'up', show: false, done: {}, cur: '0', plen: 1, phr: null, keep: false, quals: null, tonics: null, rearm: false, settle: null, item: null, st: null, wait: null, hear: [], held: new Set(), latch: new Set() };
 function drillRestore() {
-  try { const s = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (s) { ['kind', 'order', 'dir', 'show', 'done', 'cur', 'quals', 'tonics', 'stats', 'bpm', 'plen'].forEach(k => { if (s[k] != null) DR[k] = s[k]; }); if (s.stats == null) DR.order = 'smart'; if (s.cur == null && s.tonic != null) DR.cur = String(s.tonic); } } catch (e) {}
+  try { const s = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (s) { ['kind', 'order', 'dir', 'show', 'done', 'cur', 'quals', 'tonics', 'stats', 'bpm', 'plen', 'pulse'].forEach(k => { if (s[k] != null) DR[k] = s[k]; }); if (s.stats == null) DR.order = 'smart'; if (s.cur == null && s.tonic != null) DR.cur = String(s.tonic); } } catch (e) {}
   if (!DRILLS[DR.kind]) DR.kind = 'major';
   if (!['smart', 'fifths', 'chrom', 'shuf'].includes(DR.order)) DR.order = 'smart';
   if (typeof DR.stats !== 'object' || !DR.stats) DR.stats = {};
   if (DR.dir !== 'updown') DR.dir = 'up';
   if (![1, 4, 8].includes(+DR.plen)) DR.plen = 1;
   if (![20, 30, 40, 50, 60, 72, 80, 90, 100, 120].includes(+DR.bpm)) DR.bpm = 80;
+  if (![0, 1, 2, 4].includes(DR.pulse)) DR.pulse = 4;
   if (typeof DR.done !== 'object' || !DR.done) DR.done = {};
   if (typeof DR.quals !== 'object' || !DR.quals) DR.quals = {};
   if (typeof DR.tonics !== 'object' || !DR.tonics) DR.tonics = {};
 }
-function drillSave() { try { localStorage.setItem(DKEY, JSON.stringify({ kind: DR.kind, order: DR.order, dir: DR.dir, show: DR.show, done: DR.done, cur: DR.cur, quals: DR.quals, tonics: DR.tonics, stats: DR.stats, bpm: DR.bpm, plen: DR.plen })); } catch (e) {} }
+function drillSave() { try { localStorage.setItem(DKEY, JSON.stringify({ kind: DR.kind, order: DR.order, dir: DR.dir, show: DR.show, done: DR.done, cur: DR.cur, quals: DR.quals, tonics: DR.tonics, stats: DR.stats, bpm: DR.bpm, plen: DR.plen, pulse: DR.pulse })); } catch (e) {} }
 const dChord = () => !!DRILLS[DR.kind].chord;
 const dQuals = () => drillQuals(DR.kind, DR.quals[DR.kind]);
 const dTonics = (): number[] | null => drillTonics(DR.kind, DR.tonics[DR.kind]);
@@ -908,15 +909,15 @@ function dCur() {
   const it = DR.item, st = DR.st || {};
   if (it.seq) return it.seq[Math.min(st.j || 0, it.seq.length - 1)];
   if (it.phrase) { const i = Math.min(st.i || 0, it.notes.length - 1); return { notes: [it.notes[i]], hands: [it.hands[i]] }; }
-  if (it.time) { const b = Math.floor(it.beats[Math.min(st.i || 0, it.offs.length - 1)] / 4); return { notes: it.lhNotes.slice(b * it.per, (b + 1) * it.per), bar: b }; }
+  if (it.time) { const b = Math.floor(it.beats[Math.min(st.i || 0, it.offs.length - 1)] / 4), ln = it.lhNotes.slice(b * it.per, (b + 1) * it.per), cp = it.comp ? it.comp[b] : [], h = it.hand || 'lh'; return { notes: ln.concat(cp), hands: ln.map(() => h).concat(cp.map(() => h === 'lh' ? 'rh' : 'lh')), bar: b }; }
   return it;
 }
 const dBeatMs = () => 60000 / DR.bpm;
 /* the click for a pattern in time: from the first note, through to the end of the last bar */
 function drillClicks(t0: number) {
-  const a = audio(); if (!a || !DR.item || !DR.item.time) return;
+  const a = audio(); if (!a || !DR.item || !(DR.item.time || DR.item.pulse && DR.pulse)) return;
   drillClicksStop();
-  const q = dBeatMs() / 1000, at = a.currentTime + (t0 - now()) / 1000, n = Math.ceil(DR.item.beats[DR.item.beats.length - 1]) + 1;
+  const q = dBeatMs() / 1000, at = a.currentTime + (t0 - now()) / 1000, n = DR.item.time ? Math.ceil(DR.item.beats[DR.item.beats.length - 1]) + 1 : (DR.item.seq.length - 1) * DR.pulse + 1;
   for (let k = 1; k < n; k++) { const t = at + k * q; if (t > a.currentTime) mtClick(a, t, k % 4 === 0); }
 }
 function drillClicksStop() { const ac = getAc(); if (ac) mtCancel(ac); }
@@ -942,6 +943,7 @@ function drillSet(k: any, last?: string) {
   drillSave(); drillRender();
   const it = DR.item, d = DRILLS[DR.kind];
   drillMsg(it.set ? 'Listening. Press every black key that belongs to ' + it.label + ', in any order or all at once.'
+    : it.listen ? it.listen + (DR.pulse ? ' It starts the click at ' + DR.bpm + ' BPM, ' + DR.pulse + ' beat' + (DR.pulse > 1 ? 's' : '') + ' a chord.' : '')
     : it.seq && it.exact ? 'Listening. Play the three shells in turn, each at its own keys. Start with ' + it.seq[0].short + ': ' + it.seq[0].lay + '.'
     : it.seq ? 'Listening. Play the chords one after another, ' + it.seq.map((x: any) => x.rn).join(', ') + '. Each counts once all its notes are down; hold the notes two chords share.'
     : it.ear ? 'Listening. Play back a chord of the same kind, on any root.'
@@ -970,14 +972,16 @@ function drillSlots() {
   } else if (it.seq) {
     const j = st.j || 0;
     out = it.seq.map((x: any, i: number) => { const ok = st.done || i < j, cur = !st.done && i === j;
-      return { t: x.rn, small: ok || DR.show ? x.short : null, ok, cur }; });
+      return { t: x.rn, small: (ok || DR.show) && x.short !== x.rn ? x.short : null, ok, cur }; });
   } else if (it.ear) {
     out = it.names.map((nm: string) => ({ t: st.done || DR.show ? nm : '?', ok: !!st.done }));
   } else {
     out = [];
+    const page = it.comp ? Math.floor(Math.min(st.i, it.names.length - 1) / (it.per * 4)) : 0;   /* a line over the circle is long: four bars at a time, so the keys stay in view */
     it.names.forEach((nm: string, i: number) => {
+      if (it.comp && Math.floor(i / (it.per * 4)) !== page) return;
       const ok = it.chord ? !!st.have[i] || st.done : i < st.i, cur = !it.chord && i === st.i && !st.done, miss = st.miss[i];
-      const brk = it.turn && i === it.turn || it.time && i && i % it.per === 0;
+      const brk = it.turn && i === it.turn || it.time && !it.comp && i && i % it.per === 0;
       if (brk) out.push({ turn: true });
       if (it.time && i % it.per === 0) out.push({ bar: it.bars[i / it.per] });
       out.push({ t: ok || DR.show ? nm : i === 0 && !it.hide ? nm : '·', ok: !!ok, cur, miss: !!miss });
@@ -987,20 +991,20 @@ function drillSlots() {
 }
 function drillRender() {
   const it = DR.item, d = DRILLS[DR.kind], list = dList(), n = list.filter(dDone).length, q = dQuals(), o = V.d;
-  o.ask = it.phrase ? 'Play these notes in order, each at its own key' : it.read ? 'Play this note at its own key' : it.set ? 'Press the black keys in this scale, in any order' : it.seq && it.exact ? 'Play these three shells in a row, each at its own keys' : it.seq ? 'Play these chords in order, any octave and any inversion' : it.ear ? 'Listen, then play a chord of the same kind' : it.time ? 'Play this left-hand pattern over I–V–vi–IV, in time' : it.shape ? 'Play this inversion, notes close together' : d.variants === ROOTLESS ? 'Play this rootless voicing in the left hand' : it.hide ? 'Play this chord of the key' : it.shell ? 'Play the shell of this chord: root and one note in the left hand, one note in the right' : it.chord ? 'Play this chord, all ' + dNum(it) + ' notes together' : 'Play this ' + it.noun + (DR.dir === 'updown' ? ', up and back down' : ', going up');
+  o.ask = it.ask ? it.ask : it.phrase ? 'Play these notes in order, each at its own key' : it.read ? 'Play this note at its own key' : it.set ? 'Press the black keys in this scale, in any order' : it.seq && it.exact ? 'Play these three shells in a row, each at its own keys' : it.seq ? 'Play these chords in order, any octave and any inversion' : it.ear ? 'Listen, then play a chord of the same kind' : it.time ? 'Play this left-hand pattern over I–V–vi–IV, in time' : it.shape ? 'Play this inversion, notes close together' : d.variants === ROOTLESS ? 'Play this rootless voicing in the left hand' : it.hide ? 'Play this chord of the key' : it.shell ? 'Play the shell of this chord: root and one note in the left hand, one note in the right' : it.chord ? 'Play this chord, all ' + dNum(it) + ' notes together' : 'Play this ' + it.noun + (DR.dir === 'updown' ? ', up and back down' : ', going up');
   o.name = it.ear && !(DR.st && DR.st.done) && !DR.show ? 'Which chord is this?' : it.read && !(DR.st && DR.st.done) && !DR.show ? '' : it.label;
   drillStaff();
   const t = Date.now(), lv = (k: string) => drillLevel(dRec(k), t);
   o.prog = dSmart() ? list.filter(k => lv(k) === 'master').length + ' of ' + list.length + ' mastered' : n + ' of ' + list.length + ' clean';
   o.resetHidden = dSmart();
-  o.dirHidden = !!(d.variants || d.set); o.plenHidden = !d.read; o.qualHidden = !d.variants; o.tempoHidden = !d.time;
+  o.dirHidden = !!(d.variants || d.set); o.plenHidden = !d.read; o.qualHidden = !d.variants; o.tempoHidden = !(d.time || d.pulse && DR.pulse); o.pulseHidden = !d.pulse;
   o.qualText = d.read ? 'Notes to drill' : d.seq && !d.exact ? 'Progressions to drill' : d.time ? 'Patterns to drill' : d.degree ? 'Chords to drill' : d.exact && d.seq ? 'Hand positions' : 'Chords to drill';
   const tk = dTonics();
   o.tonicsHidden = !d.pickKeys; o.tonicsText = tk ? tk.map((t: number) => MAJ_TONIC[t]).join(', ') : 'All keys';
   o.tonics = d.pickKeys ? [{ k: 'all', label: 'All keys', on: !tk }].concat(DRILL_ORDERS.fifths.map((t: number) => ({ k: String(t), label: MAJ_TONIC[t], on: !!(tk && tk.includes(t)) }))) : [];
   o.quals = d.variants ? Object.keys(d.variants).map(k => ({ k, label: d.variants[k].name, on: q.includes(k) })) : [];
   o.show = DR.show ? 'Hide the notes' : 'Show the notes'; o.showOn = !!DR.show;
-  const c = dCur(), ns = dNotes(c), hs = c.hands, v = { T: null, lh: DR.show && (hs || it.time) ? ns.filter((_: any, i: number) => !hs || hs[i] === 'lh') : [], rh: DR.show && !it.time ? ns.filter((_: any, i: number) => !hs || hs[i] === 'rh') : [] };
+  const c = dCur(), ns = dNotes(c), hs = c.hands, v = { T: null, lh: DR.show && (hs || it.time) ? ns.filter((_: any, i: number) => !hs || hs[i] === 'lh') : [], rh: DR.show && (hs || !it.time) ? ns.filter((_: any, i: number) => !hs || hs[i] === 'rh') : [] };
   o.kb = { xml: tKbSvg(v, dRange()[0], dRange()[1], true, false), lo: dRange()[0], hi: dRange()[1] };
   const dots = new Set<number>(); DR.held.forEach((m: number) => dots.add(dFold(m))); dDots.set(dots);
   o.fing = null;
@@ -1032,7 +1036,7 @@ function drillDone(r: any) {
       const slipped = it.names.filter((_: any, j: number) => miss[j]);
       note = (slipped.length ? ' Slips on ' + [...new Set(slipped)].join(', ') + '.' : '') + ' Mastery ' + was + '% → ' + avg() + '%.';
     } else {
-      DR.stats[it.id] = drillLearn(DR.stats[it.id], Math.max(DR.pslips, r.slips || 0), secs, it.time ? 0 : pace, t);   /* a pattern goes at the tempo picked, so a slow one costs nothing */
+      DR.stats[it.id] = drillLearn(DR.stats[it.id], Math.max(DR.pslips, r.slips || 0), secs, it.time || it.pulse && DR.pulse ? 0 : pace, t);   /* with a click the tempo is picked, so a slow one costs nothing */
       note = ' Mastery ' + before + '% → ' + dPct(DR.cur) + '%.';
     }
     if (DR.focus && DR.focus.keys.includes(DR.cur)) DR.focus.fail[DR.cur] = Math.max(DR.pslips, r.slips || 0) > 0;
@@ -1123,14 +1127,16 @@ function drillNote(midi: number, on: boolean) {
     drillSlots(); return;
   }
   if (it.chord) {
-    const feed = it.seq ? drillSeqFeed : it.ear ? drillEarFeed : it.shape ? drillShapeFeed : it.exact ? drillShellFeed : drillChordFeed;
-    r = feed(it, DR.st, Array.from(DR.held), on ? midi : null); if (r.type === 'slip' || r.type === 'wrong') DR.pslips++;
+    const feed = it.pulse ? (a: any, b: any, c: any, m: any) => drillPulseFeed(a, b, c, m, now(), dBeatMs(), DR.pulse) : it.seq ? drillSeqFeed : it.ear ? drillEarFeed : it.shape ? drillShapeFeed : it.exact ? drillShellFeed : drillChordFeed;
+    r = feed(it, DR.st, Array.from(DR.held), on ? midi : null); if (r.type === 'slip' || r.type === 'wrong' || r.timing) DR.pslips++;
+    if (r.start || r.lost) drillClicks(DR.st.t0);
+    if (r.type === 'done' && it.pulse) drillClicksStop();
     const c = it.seq ? it.seq[r.type === 'step' ? r.j - 1 : Math.min(DR.st.j || 0, it.seq.length - 1)] : it, cf = { flats: c.names.some((x: string) => x.includes('♭')) }, n = (c.notes || c.offs).length;
     if (r.type === 'ignore') { if (!DR.st.done) drillSlots(); return; }
-    if (r.type === 'step') { const nx = it.seq[r.j]; drillRender(); drillMsg('Yes, ' + c.short + '. Now ' + nx.rn + (DR.show || it.exact ? ', ' + nx.short : '') + '.'); return; }
+    if (r.type === 'step') { const nx = it.seq[r.j]; drillRender(); drillMsg((r.lost ? 'Lost the beat; the click has started again from ' + c.short + '.' : r.timing ? c.short + ' was a little ' + r.timing + '.' : 'Yes, ' + c.short + '.') + ' Now ' + nx.rn + ((DR.show || it.exact) && nx.short !== nx.rn ? ', ' + nx.short : '') + '.', r.timing ? 'bad' : ''); return; }
     if (r.type === 'ok') drillMsg(it.ear ? r.n + ' note' + (r.n > 1 ? 's' : '') + ' down.' : r.n + ' of ' + n + ' down' + (it.seq ? ' for ' + c.rn : '') + '. Keep holding.');
     else if (r.type === 'slip' && r.octave) drillMsg('Right note, wrong octave. The ' + c.roles[r.i] + ' goes ' + (r.up ? 'higher' : 'lower') + ', on ' + nameOct(c.names[r.i], c.notes[r.i]) + ' in the ' + (c.hands[r.i] === 'lh' ? 'left' : 'right') + ' hand. Lift it.', 'bad');
-    else if (r.type === 'slip') drillMsg(pcName(r.pc, cf) + ' is not in ' + (it.seq ? c.rn + (DR.show || it.exact ? ', ' + c.short : '') : it.shell ? 'the ' + it.label + ' shell' : it.inWhat || it.label) + '. Lift it.', 'bad');
+    else if (r.type === 'slip') drillMsg(pcName(r.pc, cf) + ' is not in ' + (it.seq ? c.rn + ((DR.show || it.exact) && c.short !== c.rn ? ', ' + c.short : '') : it.shell ? 'the ' + it.label + ' shell' : it.inWhat || it.label) + '. Lift it.', 'bad');
     else if (r.type === 'hold') drillMsg(it.seq ? 'Now let go of what is not in ' + c.rn + '.' : 'Lift the note that does not belong.', it.seq ? '' : 'bad');
     else if (r.type === 'wrong' && it.ear) drillMsg((r.too ? 'Too many notes for this one.' : r.is ? 'That is a ' + EAR[r.is.q].word + ' chord.' : 'That is not one of the chords in this drill.') + ' Hear it again and try once more.', 'bad');
     else if (r.type === 'wrong') drillMsg(r.spread ? 'Right bottom note, but keep the three notes close together, inside an octave.' : 'That is the ' + (INVERSIONS[r.inv] || 'wrong shape') + '. This asks for ' + INVERSIONS[it.inv] + ', with ' + it.names[0] + ' at the bottom.', 'bad');
@@ -1145,6 +1151,7 @@ function drillNote(midi: number, on: boolean) {
   } else if (it.time) {
     if (!on) return;
     r = drillTimeFeed(it, DR.st, midi, now(), dBeatMs()); if (r.type === 'slip') DR.pslips++;
+    if (r.type === 'ignore') return;
     if (r.type === 'start' || r.lost) drillClicks(DR.st.t0);
     if (r.timing && r.type !== 'done') DR.pslips++;
     const bar = (k: number) => it.bars[Math.floor(it.beats[k] / 4)];
@@ -1181,10 +1188,10 @@ function drillHear() {
   audio(); DR.hear.forEach(clearTimeout); DR.hear = [];
   const it = DR.item;
   if (it.seq || it.time) {   /* a progression a chord at a time, a pattern at the drill's tempo */
-    const q = it.time ? dBeatMs() : 1100, ev = it.time ? it.lhNotes.map((m: number, i: number) => [[m], it.beats[i] * q]) : it.seq.map((x: any, j: number) => [dNotes(x), j * q]);
-    ev.forEach(([ms, at]: any) => ms.forEach((m: number, i: number) => {
-      tone(m, (at + i * 18) / 1000, it.time ? q / 1000 * .9 : 1, .6);
-      DR.hear.push(setTimeout(() => drillDot(m, true), at), setTimeout(() => drillDot(m, DR.held.has(m)), at + (it.time ? q * .8 : q * .9)));
+    const q = it.time ? dBeatMs() : 1100, ev = it.time ? it.lhNotes.map((m: number, i: number) => [[m], it.beats[i] * q]).concat((it.comp || []).map((ms: number[], b: number) => [ms, b * 4 * q, 3.6])) : it.seq.map((x: any, j: number) => [dNotes(x), j * q]);
+    ev.forEach(([ms, at, len]: any) => ms.forEach((m: number, i: number) => {
+      tone(m, (at + i * 18) / 1000, it.time ? q / 1000 * (len || .9) : 1, len ? .4 : .6);
+      DR.hear.push(setTimeout(() => drillDot(m, true), at), setTimeout(() => drillDot(m, DR.held.has(m)), at + (it.time ? q * (len || .8) : q * .9)));
     }));
     return;
   }
@@ -1210,6 +1217,7 @@ export const drill = {
   kind(v: string) { const t = String(DR.item ? DR.item.tonic : 0); DR.kind = v; drillSet(dList().find(x => x.split(':')[0] === t)); },
   order(v: string) { DR.order = v; drillSave(); drillRender(); },
   dir(v: string) { DR.dir = v; drillSet(DR.cur); },
+  pulse(v: number) { DR.pulse = v; drillSave(); drillSet(DR.cur); },
   tempo(v: number) { DR.bpm = v; drillSave(); drillSet(DR.cur); },
   qual(k: string) {
     const q = dQuals(), next = q.includes(k) ? q.filter((x: string) => x !== k) : q.concat(k);
