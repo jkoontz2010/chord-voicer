@@ -425,7 +425,7 @@ h2.tview{font-size:1.5rem}
     <div class="row" id="metroRow" hidden>
       <button class="btn" id="metroBtn" type="button" aria-pressed="false">Metronome</button>
       <button class="btn" id="tapBtn" type="button">Tap tempo</button>
-      <label class="row small">Tempo <input type="range" id="metroBpm" min="40" max="200" step="1" aria-label="Metronome tempo in beats per minute"></label>
+      <label class="row small">Tempo <input type="range" id="metroBpm" min="20" max="200" step="1" aria-label="Metronome tempo in beats per minute"></label>
       <span class="badge" id="metroOut">90 BPM</span>
       <span class="mdots" id="metroDots" aria-hidden="true"></span>
       <p class="status" id="metroStatus" style="flex:1;min-width:220px">Turn it on and play to the click. Notes are written on its beat, and the higher click is beat 1. Tap the tempo you want, or drag the slider.</p>
@@ -697,7 +697,7 @@ h2.tview{font-size:1.5rem}
       <label class="field">Drill <select id="dKind"></select></label>
       <label class="field">Order <select id="dOrder"><option value="smart">Adaptive: weakest most often</option><option value="fifths">Circle of fifths</option><option value="chrom">Up by half steps</option><option value="shuf">Shuffled</option></select></label>
       <div class="field" id="dTonicWrap" hidden>Keys <details class="msel" id="dTonicSel"><summary id="dTonicSum">All keys</summary><div class="msel-pop" id="dTonics" role="group" aria-label="Keys to drill"></div></details></div>
-      <label class="field" id="dTempoWrap" hidden>Tempo <select id="dTempo"><option value="60">60 BPM</option><option value="72">72 BPM</option><option value="80">80 BPM</option><option value="90">90 BPM</option><option value="100">100 BPM</option><option value="120">120 BPM</option></select></label>
+      <label class="field" id="dTempoWrap" hidden>Tempo <select id="dTempo"><option value="20">20 BPM</option><option value="30">30 BPM</option><option value="40">40 BPM</option><option value="50">50 BPM</option><option value="60">60 BPM</option><option value="72">72 BPM</option><option value="80">80 BPM</option><option value="90">90 BPM</option><option value="100">100 BPM</option><option value="120">120 BPM</option></select></label>
       <label class="field" id="dPlenWrap" hidden>Notes at a time <select id="dPlen"><option value="1">One</option><option value="4">Four</option><option value="8">Eight</option></select></label>
       <label class="field" id="dDirWrap">Direction <select id="dDir"><option value="up">Up one octave</option><option value="updown">Up and back down</option></select></label>
       <label class="field">Sound <select id="dInstSel"></select></label>
@@ -815,7 +815,7 @@ h2.tview{font-size:1.5rem}
     <div class="row">
       <button class="btn primary" id="smPlay" type="button">Play</button>
       <button class="btn" id="smRestart" type="button">From the start</button>
-      <label class="xslide" style="flex:1 1 220px">Tempo <input type="range" id="smTempo" min="30" max="220" step="1"><output id="smTempoOut"></output></label>
+      <label class="xslide" style="flex:1 1 220px">Tempo <input type="range" id="smTempo" min="20" max="220" step="1"><output id="smTempoOut"></output></label>
     </div>
     <p class="small" id="smWait" role="status" hidden></p>
   </section>
@@ -3925,7 +3925,7 @@ if(!GENRES[S.genre])S.genre='jazz';
 S.strategies=(Array.isArray(S.strategies)?S.strategies:[]).filter(id=>STRATEGIES[id]);
 if(!S.strategies.length)S.strategies=['rootless'];
 if(!HARMONY[S.harmony])S.harmony='sevenths';
-S.mbpm=Math.min(200,Math.max(40,Math.round(+S.mbpm)||90));
+S.mbpm=Math.min(200,Math.max(20,Math.round(+S.mbpm)||90));
 function save(){try{localStorage.setItem('chordVoicer',JSON.stringify({mode:S.mode,genre:S.genre,strategies:S.strategies,harmony:S.harmony,seg:S.seg,monitor:S.monitor,input:S.input,meter:S.meter,grid:S.grid,every:S.every,qscale:S.qscale,inst:S.inst,layout:S.layout,learn:S.learn,chordSrc:S.chordSrc,mbpm:S.mbpm}));}catch(e){}}
 
 /* sound */
@@ -4234,22 +4234,22 @@ function mtStop(){
 }
 /* a new tempo takes over from the next click, and the beat count carries on */
 function mtSetBpm(v){
-  v=Math.min(200,Math.max(40,Math.round(v)));
+  v=Math.min(200,Math.max(20,Math.round(v)));
   if(MT.on&&ac&&v!==S.mbpm){
     const q=mtQ()/1000,nb=Math.max(MT.base,Math.ceil(MT.base+(ac.currentTime-MT.a0)/q));
     MT.a0+=(nb-MT.base)*q;MT.base=nb;
   }
   S.mbpm=v;save();mtUi();
 }
-/* tap tempo: the pace is the average gap between the last few taps, and the click falls in step with the tap */
+/* tap tempo: the pace is the average gap between the last few taps (3 s apart at 20 BPM), and the click falls in step with the tap */
 function mtTap(){
   const a=audio(),now=performance.now(),tp=MT.taps;
-  if(tp.length&&now-tp[tp.length-1]>2000)tp.length=0;
+  if(tp.length&&now-tp[tp.length-1]>3600)tp.length=0;
   tp.push(now);if(tp.length>5)tp.shift();
   if(a&&!MT.on)mtClick(a,a.currentTime,false);
   if(tp.length<2)return;
   const k=MT.on&&a?Math.round(MT.base+(a.currentTime-mtLat(a)-MT.a0)*1000/mtQ()):0;
-  S.mbpm=Math.min(200,Math.max(40,Math.round(60000*(tp.length-1)/(now-tp[0]))));save();
+  S.mbpm=Math.min(200,Math.max(20,Math.round(60000*(tp.length-1)/(now-tp[0]))));save();
   if(MT.on&&a){
     mtCancel(a);mtClick(a,a.currentTime,mod(k,mtBeats())===0);mtFlash(k);
     MT.base=k;MT.a0=a.currentTime-mtLat(a);MT.next=k+1;mtPump();
@@ -4756,9 +4756,9 @@ function scoreHtml(res,mode,width,minW,layKey){
   }
   return html;
 }
-/* learning mode plays at 60% of the tempo the melody was entered at, and never slower than 40 BPM */
+/* learning mode plays at 60% of the tempo the melody was entered at, and never slower than 20 BPM */
 const LEARN=0.6;
-function playBpm(sc){const b=60000/sc.q;return S.learn?Math.max(40,b*LEARN):b;}
+function playBpm(sc){const b=60000/sc.q;return S.learn?Math.max(Math.min(20,b),b*LEARN):b;}
 /* sideways layout: one keyboard in a fixed spot shows the chord that is playing or about to play */
 let nowIdx=0;
 function nowHtml(res,ci){
@@ -5398,7 +5398,7 @@ if(!['smart','fifths','chrom','shuf'].includes(DR.order))DR.order='smart';
 if(typeof DR.stats!=='object'||!DR.stats)DR.stats={};
 if(DR.dir!=='updown')DR.dir='up';
 if(![1,4,8].includes(+DR.plen))DR.plen=1;
-if(![60,72,80,90,100,120].includes(+DR.bpm))DR.bpm=80;
+if(![20,30,40,50,60,72,80,90,100,120].includes(+DR.bpm))DR.bpm=80;
 if(typeof DR.done!=='object'||!DR.done)DR.done={};
 if(typeof DR.quals!=='object'||!DR.quals)DR.quals={};
 if(typeof DR.tonics!=='object'||!DR.tonics)DR.tonics={};
@@ -5589,7 +5589,7 @@ function drillDone(r){
       const slipped=it.names.filter((_,j)=>miss[j]);
       note=(slipped.length?' Slips on '+[...new Set(slipped)].join(', ')+'.':'')+' Mastery '+was+'% → '+avg()+'%.';
     }else{
-      DR.stats[it.id]=drillLearn(DR.stats[it.id],Math.max(DR.pslips,r.slips||0),secs,pace,now);
+      DR.stats[it.id]=drillLearn(DR.stats[it.id],Math.max(DR.pslips,r.slips||0),secs,it.time?0:pace,now);   /* a pattern goes at the tempo picked, so a slow one costs nothing */
       note=' Mastery '+before+'% → '+dPct(DR.cur)+'%.';
     }
     if(DR.focus&&DR.focus.keys.includes(DR.cur))DR.focus.fail[DR.cur]=Math.max(DR.pslips,r.slips||0)>0;
@@ -6736,7 +6736,7 @@ function smLStart(kind){
   let saved=null;try{saved=JSON.parse(localStorage.getItem('chordVoicer.sheetLesson')||'null');}catch(e){}
   const keep=!tricky&&saved&&saved.name===SM.name&&saved.bars===bars&&saved.apart===apart&&!!saved.layers===layers&&saved.si<steps.length;
   /* start well under speed: about three fifths of the playing tempo */
-  SM.L={kind:tricky?'tricky':'piece',cells:tricky,layers,bars,apart,steps,goal:+$('smLGoal').value,si:keep?saved.si:0,target:SM.bpm,bpm:keep?saved.bpm:Math.max(40,Math.round(SM.bpm*.6/5)*5),phase:'listen',streak:0,fails:0,heard:false,played:[],res:null,quiz:null,qi:0,note:''};
+  SM.L={kind:tricky?'tricky':'piece',cells:tricky,layers,bars,apart,steps,goal:+$('smLGoal').value,si:keep?saved.si:0,target:SM.bpm,bpm:keep?saved.bpm:Math.max(20,Math.round(SM.bpm*.6/5)*5),phase:'listen',streak:0,fails:0,heard:false,played:[],res:null,quiz:null,qi:0,note:''};
   smLSection();
 }
 function smLQuit(){
@@ -6817,9 +6817,9 @@ function smLShow(){
       if(r.missed.length)parts.push(r.missed.length+' missed'+(r.missed.length<=6?' ('+[...new Set(r.missed.map(sheetNoteName))].join(', ')+')':''));
       if(r.wrong.length)parts.push(r.wrong.length+' extra or mistimed');
       msg=(n?r.hits+' of '+n+' notes. ':'')+parts.join(', ')+'.'+(r.missed.length?' The missed ones are ringed in red.':'')+
-        (r.hits===0&&n?' Nothing reached me from your piano: check it is connected.':L.bpm>40?' Take it slower, so that every note is right, then build back up.':' Have another listen, then try again.');
-      if(L.bpm>40&&r.hits)acts.push(btn('slower','Try it at '+Math.max(40,L.bpm-10)+' bpm',true));
-      acts.push(btn('go','Try again',!(L.bpm>40&&r.hits)),btn('hear','Hear it again'));
+        (r.hits===0&&n?' Nothing reached me from your piano: check it is connected.':L.bpm>20?' Take it slower, so that every note is right, then build back up.':' Have another listen, then try again.');
+      if(L.bpm>20&&r.hits)acts.push(btn('slower','Try it at '+Math.max(20,L.bpm-10)+' bpm',true));
+      acts.push(btn('go','Try again',!(L.bpm>20&&r.hits)),btn('hear','Hear it again'));
     }
     if(!SM.playing&&!(r&&r.clean&&L.streak>=L.goal))acts.push(btn('advance',last?'Finish anyway':'Skip ahead'));
   }
@@ -6887,7 +6887,7 @@ function smLAct(a){
 }
 function smLTempo(d){
   const L=SM.L;if(!L||SM.playing)return;
-  const v=Math.max(30,Math.min(220,L.bpm+d));
+  const v=Math.max(20,Math.min(220,L.bpm+d));
   if(v!==L.bpm){L.bpm=v;L.streak=0;SM.bpm=v;smLSave();}
   smLShow();
 }

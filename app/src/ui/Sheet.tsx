@@ -83,7 +83,7 @@ function Transport() {
         <Btn primary label={SM.playing ? 'Pause' : 'Play'} onPress={M.smPlay} style={{ minWidth: 92 }} />
         <Btn label="From the start" onPress={() => M.smSeek(0)} />
         <T small>Tempo</T>
-        <Slider a11y="Tempo" value={SM.bpm} min={30} max={220} step={1} onChange={M.smTempo} width={200} />
+        <Slider a11y="Tempo" value={SM.bpm} min={20} max={220} step={1} onChange={M.smTempo} width={200} />
         <T small mono>{SM.bpm} bpm</T>
       </Row>
       {SM.wait ? <T small b color={c.accent}>{SM.wait}</T> : null}

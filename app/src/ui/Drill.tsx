@@ -74,7 +74,7 @@ export function Drill() {
             <Field label="Drill"><Select value={DR.kind} onChange={C.drill.kind} options={C.drill.kinds()} /></Field>
             <Field label="Order"><Select value={DR.order} onChange={C.drill.order} options={[{ value: 'smart', label: 'Adaptive: weakest most often' }, { value: 'fifths', label: 'Circle of fifths' }, { value: 'chrom', label: 'Up by half steps' }, { value: 'shuf', label: 'Shuffled' }]} /></Field>
             {o.tonicsHidden ? null : <Field label="Keys"><MultiSelect a11y="Keys to drill" text={o.tonicsText} options={o.tonics.map((q: any) => ({ value: q.k, label: q.label, on: q.on }))} onToggle={C.drill.tonic} /></Field>}
-            {o.tempoHidden ? null : <Field label="Tempo"><Select value={DR.bpm} onChange={v => C.drill.tempo(+v)} options={[60, 72, 80, 90, 100, 120].map(b => ({ value: b, label: b + ' BPM' }))} /></Field>}
+            {o.tempoHidden ? null : <Field label="Tempo"><Select value={DR.bpm} onChange={v => C.drill.tempo(+v)} options={[20, 30, 40, 50, 60, 72, 80, 90, 100, 120].map(b => ({ value: b, label: b + ' BPM' }))} /></Field>}
             {o.plenHidden ? null : <Field label="Notes at a time"><Select value={DR.plen} onChange={v => C.drill.plen(+v)} options={[{ value: 1, label: 'One' }, { value: 4, label: 'Four' }, { value: 8, label: 'Eight' }]} /></Field>}
             {o.dirHidden ? null : <Field label="Direction"><Select value={DR.dir} onChange={C.drill.dir} options={[{ value: 'up', label: 'Up one octave' }, { value: 'updown', label: 'Up and back down' }]} /></Field>}
             <Field label="Sound"><Select value={S.inst} onChange={C.setInst} options={instOptions()} /></Field>

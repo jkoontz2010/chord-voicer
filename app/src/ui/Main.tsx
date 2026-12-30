@@ -167,7 +167,7 @@ export function Main() {
             <Row>
               <Btn label={MT.on ? 'Metronome: on' : 'Metronome'} pressed={MT.on} onPress={C.act.metro} />
               <Btn label="Tap tempo" onPressIn={C.mtTap} />
-              <Row><T small>Tempo</T><Slider a11y="Metronome tempo in beats per minute" min={40} max={200} step={1} value={S.mbpm} onChange={C.mtSetBpm} /></Row>
+              <Row><T small>Tempo</T><Slider a11y="Metronome tempo in beats per minute" min={20} max={200} step={1} value={S.mbpm} onChange={C.mtSetBpm} /></Row>
               <Badge>{S.mbpm + ' BPM'}</Badge>
               <MetroDots />
               <Status style={{ flex: 1, minWidth: 220 }}>Turn it on and play to the click. Notes are written on its beat, and the higher click is beat 1. Tap the tempo you want, or drag the slider.</Status>
