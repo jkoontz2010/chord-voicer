@@ -75,6 +75,31 @@ test('the progression drill can be limited to chosen keys', () => {
   same(app.drillKeys('progs', 'chrom', ['p251'], [4, 9]), site.drillKeys('progs', 'chrom', ['p251'], [4, 9]));
 });
 
+test('the circle of 4ths keeps the shared note and moves the hand by step', () => {
+  const { circleChords, drillItem, drillStart, drillPulseFeed, drillTimeFeed, CIRCLES, CIRCLE_LINES } = app;
+  same(circleChords(0, 'root', 'rh').map(c => c.notes), [[60, 64, 67], [60, 65, 69], [58, 62, 65], [58, 63, 67], [56, 60, 63], [56, 61, 65], [54, 58, 61], [54, 59, 63], [52, 56, 59], [52, 57, 61], [50, 54, 57], [50, 55, 59], [48, 52, 55]]);
+  same(circleChords(1, 'first', 'rh').slice(0, 3).map(c => c.notes), [[65, 68, 73], [66, 70, 73], [63, 66, 71]]);
+  same(circleChords(0, 'second', 'lh').slice(0, 3).map(c => c.notes), [[67, 72, 76], [69, 72, 77], [65, 70, 74]]);
+  for (const from of ['root', 'first', 'second']) for (const t of [0, 1]) {
+    const cs = circleChords(t, from, 'rh');
+    assert.strictEqual(new Set(cs.map(c => c.tonic)).size, 12);
+    cs.forEach((c, j) => { if (j % 2) assert.ok(c.notes.some(m => cs[j - 1].notes.includes(m))); if (j) c.notes.forEach((m, i) => assert.ok(Math.abs(m - cs[j - 1].notes[i]) <= 4)); });
+  }
+  /* on the beat is clean; late is a slip; no click means no timing */
+  const run = (per, late) => {
+    const it = drillItem('circle', '0:rhroot', 'up'), st = drillStart(); let r, t = 0;
+    it.seq.forEach((c, j) => { t = j * per * 1000 + (j === 3 ? late : 0); const held = []; c.notes.forEach(m => { held.push(m); r = drillPulseFeed(it, st, held, m, t, 1000, per); }); });
+    return r;
+  };
+  same([run(4, 0).type, run(4, 0).clean, run(4, 200).clean, run(4, 400).clean, run(4, 400).slips, run(0, 9999).clean], ['done', true, true, false, 1, true]);
+  /* the other hand's chords pass through a line without counting */
+  const it = drillItem('lines', '0:pass', 'up'), st = drillStart();
+  same(it.comp[0].map(m => drillTimeFeed(it, st, m, 0, 500).type), ['ignore', 'ignore', 'ignore']);
+  same(drillTimeFeed(it, st, 74, 0, 500).type, 'start');
+  same(drillItem('lines', '0:bass', 'up').lhNotes.slice(0, 9), [36, 40, 43, 41, 45, 48, 34, 38, 41]);
+  assert.strictEqual(Object.keys(CIRCLES).length + Object.keys(CIRCLE_LINES).length, 9);
+});
+
 test('the reading drills put each note at its own key', () => {
   const { DRILLS, drillKeys, drillItem, drillStart, drillReadFeed } = app;
   const all = k => Object.keys(DRILLS[k].variants);
