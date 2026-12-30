@@ -58,7 +58,7 @@ function restore() {
   S.strategies = (Array.isArray(S.strategies) ? S.strategies : []).filter((id: string) => STRATEGIES[id]);
   if (!S.strategies.length) S.strategies = ['rootless'];
   if (!HARMONY[S.harmony]) S.harmony = 'sevenths';
-  S.mbpm = Math.min(200, Math.max(40, Math.round(+S.mbpm) || 90));
+  S.mbpm = Math.min(200, Math.max(20, Math.round(+S.mbpm) || 90));
   if (!INSTRUMENTS[S.inst] && !SAMPLED[S.inst]) S.inst = 'salamander';
   cfg.inst = S.inst;
 }
@@ -163,7 +163,7 @@ export function mtStop() {
 }
 /* a new tempo takes over from the next click, and the beat count carries on */
 export function mtSetBpm(v: number) {
-  v = Math.min(200, Math.max(40, Math.round(v)));
+  v = Math.min(200, Math.max(20, Math.round(v)));
   const ac = getAc();
   if (MT.on && ac && v !== S.mbpm) {
     const q = mtQ() / 1000, nb = Math.max(MT.base, Math.ceil(MT.base + (ac.currentTime - MT.a0) / q));
@@ -171,15 +171,15 @@ export function mtSetBpm(v: number) {
   }
   S.mbpm = v; save(); mtUi();
 }
-/* tap tempo: the pace is the average gap between the last few taps, and the click falls in step with the tap */
+/* tap tempo: the pace is the average gap between the last few taps (3 s apart at 20 BPM), and the click falls in step with the tap */
 export function mtTap() {
   const a = audio(), t = now(), tp = MT.taps;
-  if (tp.length && t - tp[tp.length - 1] > 2000) tp.length = 0;
+  if (tp.length && t - tp[tp.length - 1] > 3600) tp.length = 0;
   tp.push(t); if (tp.length > 5) tp.shift();
   if (a && !MT.on) mtClick(a, a.currentTime, false);
   if (tp.length < 2) return;
   const k = MT.on && a ? Math.round(MT.base + (a.currentTime - mtLat(a) - MT.a0) * 1000 / mtQ()) : 0;
-  S.mbpm = Math.min(200, Math.max(40, Math.round(60000 * (tp.length - 1) / (t - tp[0])))); save();
+  S.mbpm = Math.min(200, Math.max(20, Math.round(60000 * (tp.length - 1) / (t - tp[0])))); save();
   if (MT.on && a) {
     mtCancel(a); mtClick(a, a.currentTime, mod(k, mtBeats()) === 0); mtFlash(k);
     MT.base = k; MT.a0 = a.currentTime - mtLat(a); MT.next = k + 1; mtPump();
@@ -459,9 +459,9 @@ export function update() {
 /* ---------- sheet music ---------- */
 let lastScore: any = null;
 const LAY: Record<string, Lay> = {};
-/* learning mode plays at 60% of the tempo the melody was entered at, and never slower than 40 BPM */
+/* learning mode plays at 60% of the tempo the melody was entered at, and never slower than 20 BPM */
 const LEARN = 0.6;
-function playBpm(sc: any) { const b = 60000 / sc.q; return S.learn ? Math.max(40, b * LEARN) : b; }
+function playBpm(sc: any) { const b = 60000 / sc.q; return S.learn ? Math.max(Math.min(20, b), b * LEARN) : b; }
 /* sideways layout: one keyboard in a fixed spot shows the chord that is playing or about to play */
 let nowIdx = 0;
 function nowHtml(res: any, ci: number) {
@@ -863,7 +863,7 @@ function drillRestore() {
   if (typeof DR.stats !== 'object' || !DR.stats) DR.stats = {};
   if (DR.dir !== 'updown') DR.dir = 'up';
   if (![1, 4, 8].includes(+DR.plen)) DR.plen = 1;
-  if (![60, 72, 80, 90, 100, 120].includes(+DR.bpm)) DR.bpm = 80;
+  if (![20, 30, 40, 50, 60, 72, 80, 90, 100, 120].includes(+DR.bpm)) DR.bpm = 80;
   if (![0, 1, 2, 4].includes(DR.pulse)) DR.pulse = 4;
   if (typeof DR.done !== 'object' || !DR.done) DR.done = {};
   if (typeof DR.quals !== 'object' || !DR.quals) DR.quals = {};
@@ -1036,7 +1036,7 @@ function drillDone(r: any) {
       const slipped = it.names.filter((_: any, j: number) => miss[j]);
       note = (slipped.length ? ' Slips on ' + [...new Set(slipped)].join(', ') + '.' : '') + ' Mastery ' + was + '% → ' + avg() + '%.';
     } else {
-      DR.stats[it.id] = drillLearn(DR.stats[it.id], Math.max(DR.pslips, r.slips || 0), secs, pace, t);
+      DR.stats[it.id] = drillLearn(DR.stats[it.id], Math.max(DR.pslips, r.slips || 0), secs, it.time || it.pulse && DR.pulse ? 0 : pace, t);   /* with a click the tempo is picked, so a slow one costs nothing */
       note = ' Mastery ' + before + '% → ' + dPct(DR.cur) + '%.';
     }
     if (DR.focus && DR.focus.keys.includes(DR.cur)) DR.focus.fail[DR.cur] = Math.max(DR.pslips, r.slips || 0) > 0;

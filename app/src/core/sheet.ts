@@ -389,7 +389,7 @@ export function smLStart(kind?: string) {
   let saved: any = null; try { saved = JSON.parse(localStorage.getItem('chordVoicer.sheetLesson') || 'null'); } catch (e) {}
   const keep = !tricky && saved && saved.name === SM.name && saved.bars === bars && saved.apart === apart && !!saved.layers === layers && saved.si < steps.length;
   /* start well under speed: about three fifths of the playing tempo */
-  SM.L = { kind: tricky ? 'tricky' : 'piece', cells: tricky, layers, bars, apart, steps, goal: SM.goal, si: keep ? saved.si : 0, target: SM.bpm, bpm: keep ? saved.bpm : Math.max(40, Math.round(SM.bpm * .6 / 5) * 5), phase: 'listen', streak: 0, fails: 0, heard: false, played: [], res: null, quiz: null, qi: 0, note: '', click: true };
+  SM.L = { kind: tricky ? 'tricky' : 'piece', cells: tricky, layers, bars, apart, steps, goal: SM.goal, si: keep ? saved.si : 0, target: SM.bpm, bpm: keep ? saved.bpm : Math.max(20, Math.round(SM.bpm * .6 / 5) * 5), phase: 'listen', streak: 0, fails: 0, heard: false, played: [], res: null, quiz: null, qi: 0, note: '', click: true };
   smLSection();
 }
 export function smLQuit() {
@@ -459,9 +459,9 @@ function smLShow() {
       if (r.missed.length) parts.push(r.missed.length + ' missed' + (r.missed.length <= 6 ? ' (' + [...new Set(r.missed.map(sheetNoteName))].join(', ') + ')' : ''));
       if (r.wrong.length) parts.push(r.wrong.length + ' extra or mistimed');
       msg = (n ? r.hits + ' of ' + n + ' notes. ' : '') + parts.join(', ') + '.' + (r.missed.length ? ' The missed ones are ringed in red.' : '') +
-        (r.hits === 0 && n ? ' Nothing reached me from your piano: check it is connected.' : L.bpm > 40 ? ' Take it slower, so that every note is right, then build back up.' : ' Have another listen, then try again.');
-      if (L.bpm > 40 && r.hits) btn('slower', 'Try it at ' + Math.max(40, L.bpm - 10) + ' bpm', true);
-      btn('go', 'Try again', !(L.bpm > 40 && r.hits)); btn('hear', 'Hear it again');
+        (r.hits === 0 && n ? ' Nothing reached me from your piano: check it is connected.' : L.bpm > 20 ? ' Take it slower, so that every note is right, then build back up.' : ' Have another listen, then try again.');
+      if (L.bpm > 20 && r.hits) btn('slower', 'Try it at ' + Math.max(20, L.bpm - 10) + ' bpm', true);
+      btn('go', 'Try again', !(L.bpm > 20 && r.hits)); btn('hear', 'Hear it again');
     }
     if (!SM.playing && !(r && r.clean && L.streak >= L.goal)) btn('advance', last ? 'Finish anyway' : 'Skip ahead');
   }
@@ -534,7 +534,7 @@ export function smLAct(a: string) {
 }
 export function smLTempo(d: number) {
   const L = SM.L; if (!L || SM.playing) return;
-  const v = Math.max(30, Math.min(220, L.bpm + d));
+  const v = Math.max(20, Math.min(220, L.bpm + d));
   if (v !== L.bpm) { L.bpm = v; L.streak = 0; SM.bpm = v; smLSave(); }
   smLShow();
 }
