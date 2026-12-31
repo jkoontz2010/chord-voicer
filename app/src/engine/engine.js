@@ -1418,8 +1418,15 @@ const CIRCLE_SHAPES={
   first:{a:[4,7,12],b:[12,16,19],lo:64,word:'1st inversion',to:'root position',keep:'top'},
   second:{a:[7,12,16],b:[4,7,12],lo:67,word:'2nd inversion',to:'1st inversion',keep:'middle'}
 };
-const CIRCLE_FING={rh:{root:'Fingers: 1 2 4 for both chords. The thumb stays.',first:'Fingers: 1 2 5, then 1 3 5. The little finger stays.',second:'Fingers: 1 2 4, then 1 2 5. The index finger stays.'},
-  lh:{root:'Fingers: 5 3 1, then 5 2 1. The little finger stays.'}};
+/* fingers for the two chords of each pair, lowest note first. The shared note keeps the same finger on both, so the hand never has to
+   change fingers on a held key. The left hand has the right hand's fingering in the mirror. say: the same thing in words. */
+const CIRCLE_FING={
+  rh:{root:{f:['124','124'],say:'1 2 4 on every chord. The thumb holds the shared note.'},
+    first:{f:['125','135'],say:'1 2 5, then 1 3 5. The little finger holds the shared note.'},
+    second:{f:['124','125'],say:'1 2 4, then 1 2 5. The index finger holds the shared note.'}},
+  lh:{root:{f:['531','521'],say:'5 3 1, then 5 2 1. The little finger holds the shared note.'},
+    first:{f:['421','421'],say:'4 2 1 on every chord. The thumb holds the shared note.'},
+    second:{f:['521','421'],say:'5 2 1, then 4 2 1. The index finger holds the shared note.'}}};
 const CIRCLE_TRICK={root:'Keep the bottom note. Move the other two up a step. Then play the first shape again, a whole step lower.',
   first:'Keep the top note. Move the other two up a step. Then play the first shape again, a whole step lower.',
   second:'Keep the middle note. Move the outer two up a step. Then play the first shape again, a whole step lower.'};
@@ -1435,7 +1442,7 @@ function circleChords(tonic,from,hand){
     const lo=sh.lo+mod(tonic,12)-2*(j>>1),bottom=j%2?lo+{root:0,first:1,second:2}[from]:lo;
     const notes=[bottom];for(let i=1;i<3;i++)notes.push(bottom+mod(steps[i]-steps[0],12));
     const idx=steps.map(x=>[0,4,7].indexOf(x)),names=idx.map(i=>nm[i]),short=nm[0]+(idx[0]?'/'+names[0]:'');
-    out.push({tonic:pc,exact:true,rn:nm[0],label:nm[0]+' major',short,notes,names,roles:idx.map(i=>['root','3rd','5th'][i]),hands:notes.map(()=>hand),
+    out.push({tonic:pc,exact:true,rn:nm[0],label:nm[0]+' major',short,notes,names,fing:CIRCLE_FING[hand][from].f[j%2],roles:idx.map(i=>['root','3rd','5th'][i]),hands:notes.map(()=>hand),
       offs:steps,lay:names.join(' ')+', '+nameOct(names[0],notes[0])+' at the bottom'});
   }
   return out;
@@ -1529,7 +1536,7 @@ const DRILL_TEXT={
   walk:{trick:'Move every finger up to the next note of the scale. Only V is a dominant 7th.',help:'Play the seventh chord on each note of the key, in any octave and any inversion. The names appear as you play them.'},
   ear:{trick:'Decide major or minor first. Then listen for a 7th on top.',help:'Listen, then play the same kind of chord on any root. Press Hear it as often as you like.'},
   lh:{trick:'Get your hand over the whole chord before its bar starts.',help:'One bar for each chord, left hand only, in any octave. Your first note starts the click. A note more than a quarter of a beat early or late is a slip.'},
-  circle:{trick:CIRCLE_TRICK.root,help:'Play thirteen triads round the circle of 4ths. Your first chord starts the click. A chord more than a quarter of a beat early or late is a slip. Start slow, with four beats a chord. When it is easy, go to two beats, then one. Runs from C and from D♭ together cover every key in every shape. Practise each hand.'},
+  circle:{trick:CIRCLE_TRICK.root,help:'Play thirteen triads round the circle of 4ths. Your first chord starts the click. A chord more than a quarter of a beat early or late is a slip. Start slow, with four beats a chord. When it is easy, go to two beats, then one. Runs from C and from D♭ together cover every key in every shape. Practise each hand. When your thumb or little finger lands on a black key, slide your whole hand forward. The page hears keys, not fingers, so check your own hand.'},
   lines:{trick:'Get the line solid on its own first. Then add the chords.',help:'Keep the quiet hands chords going in one hand and play the line in the other, one bar for each chord. Only the line is marked. Play the chords at the keys shown. Your first note starts the click.'},
   rootless:{trick:'Play the seventh chord that starts on the 3rd. Dm9 without its root is Fmaj7. Cmaj9 without its root is Em7.',help:'Hold four notes in the left hand at the keys shown. The octave counts. The bass player has the root.'},
   pentmaj:{trick:'Play the major scale and skip the 4th and 7th.',help:'Start on the first note, in any octave. Go back to the first note to start again.'},
@@ -1633,18 +1640,18 @@ function drillItem(kind,key,dir){
     if(d.starts){
       const from=MAJ_TONIC[tonic],rh=d.time?c.hand==='rh':false,chords=circleChords(tonic,c.from||'root',d.time?(rh?'lh':'rh'):c.hand);
       if(d.pulse){
-        const sh=CIRCLE_SHAPES[c.from],f=CIRCLE_FING[c.hand][c.from];
+        const sh=CIRCLE_SHAPES[c.from];
         return Object.assign(base,{chord:true,seq:chords,exact:true,pulse:true,label:'From '+from+', '+(c.hand==='rh'?'right':'left')+' hand, '+sh.word,short:from+' '+c.short,
           offs:[].concat(...chords.map(x=>x.offs)),names:[],ask:'Play these chords in order, at the keys shown',
-          listen:'Start with '+chords[0].label+': '+chords[0].lay+'.',trick:CIRCLE_TRICK[c.from],
-          tip:f||'Pick a finger for the shared note first, then fit the others round it.'});
+          listen:'Start with '+chords[0].label+': '+chords[0].lay+'. Fingers '+chords[0].fing.split('').join(' ')+'.',fingers:CIRCLE_FING[c.hand][c.from].say,trick:CIRCLE_TRICK[c.from],
+          tip:''});
       }
       const offs=[],names=[],beats=[],lhNotes=[];
       chords.forEach((ch,b)=>{
         const st=c.steps[b%2],nm=drillLetters(ch.rn,ch.tonic,st,st.map(x=>LINE_LETTER[x])),lo=rh?68:31,root=lo+mod(ch.tonic-lo,12);
         st.forEach((x,i)=>{offs.push(ch.tonic-tonic+x);names.push(nm[i]);beats.push(b*4+c.beats[i]);lhNotes.push(root+x);});
       });
-      return Object.assign(base,{time:true,hand:c.hand,comp:chords.map(x=>x.notes),label:c.title+' from '+from,short:from+' '+c.short,offs,names,beats,lhNotes,bars:chords.map(x=>x.rn),per:c.beats.length,deg:names.map((_,i)=>i),
+      return Object.assign(base,{time:true,hand:c.hand,comp:chords.map(x=>x.notes),compFing:chords.map(x=>x.fing),fingers:'For the chords, '+CIRCLE_FING[rh?'lh':'rh'].root.say,label:c.title+' from '+from,short:from+' '+c.short,offs,names,beats,lhNotes,bars:chords.map(x=>x.rn),per:c.beats.length,deg:names.map((_,i)=>i),
         trick:c.trick,ask:rh?'Melody in the right hand, chords in the left':'Bass line in the left hand, chords in the right',
         tip:(rh?'Left':'Right')+' hand chords: '+chords.slice(0,4).map(x=>x.short+' ('+x.names.join(' ')+')').join(', ')+' and on round the circle, one bar each.'});
     }

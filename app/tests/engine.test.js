@@ -108,6 +108,18 @@ test('the circle of 4ths keeps the shared note and moves the hand by step', () =
   assert.strictEqual(Object.keys(CIRCLES).length + Object.keys(CIRCLE_LINES).length, 9);
 });
 
+test('quiet hands: the shared note keeps its finger', () => {
+  for (const hand of ['rh', 'lh']) for (const from of ['root', 'first', 'second']) for (const t of [0, 1]) {
+    const cs = app.circleChords(t, from, hand);
+    cs.forEach((c, j) => {
+      const f = [...c.fing].map(Number);
+      f.slice(1).forEach((x, i) => assert.ok(hand === 'rh' ? x > f[i] : x < f[i], from + c.fing));
+      if (j % 2) { const p = cs[j - 1], i = p.notes.findIndex(m => c.notes.includes(m)); assert.strictEqual(p.fing[i], c.fing[c.notes.indexOf(p.notes[i])]); }
+    });
+  }
+  same(app.circleChords(0, 'root', 'rh').slice(0, 4).map(c => c.fing), ['124', '124', '124', '124']);
+});
+
 test('every drill has a trick, help and a first message', () => {
   for (const k of Object.keys(app.DRILLS)) for (const key of app.drillKeys(k)) {
     const it = app.drillItem(k, key, 'up');
