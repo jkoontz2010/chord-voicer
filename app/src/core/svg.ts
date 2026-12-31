@@ -89,7 +89,7 @@ export function vName(n: number, ch: any, key: any) {
 /* the step's keyboard: every key can be tapped; placements and finger numbers can be hidden.
    The dots for the keys being held are drawn on top by the screen, from kbDots(). */
 export function tKbSvg(v: any, lo: number, hi: number, show: boolean, fing: boolean, place?: Place, plain?: boolean) {
-  const pos: Record<number, number> = {}, fg = show && fing ? fingering(v) : {};
+  const pos: Record<number, number> = {}, fg = v.fg || (show && fing ? fingering(v) : {});
   let x = 0; for (let n = lo; n <= hi; n++) if (!isB(n)) { pos[n] = x; x += 10; }
   const hand = (n: number) => !show ? '' : n === v.T ? 'mel' : v.lh.includes(n) ? 'lh' : v.rh.includes(n) ? 'rh' : '';
   let s = open(x, place);

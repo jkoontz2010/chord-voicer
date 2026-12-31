@@ -17,10 +17,11 @@ function Msg({ m }: { m: { t: string; cls: string } }) {
   return <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.bodySemi, fontSize: 16.8, lineHeight: 22.7, color: m.cls === 'good' ? c.rh : m.cls === 'bad' ? c.warn : c.ink }}>{m.t}</Text>;
 }
 /* the one thing to remember for this drill, always on screen */
-function Trick({ t }: { t: string }) {
+function Trick({ t, f }: { t: string; f?: string }) {
   const c = useC();
   return t ? <View style={{ borderLeftWidth: 4, borderLeftColor: c.accent, backgroundColor: c.accent08, borderTopRightRadius: 10, borderBottomRightRadius: 10, paddingVertical: 10, paddingHorizontal: 14 }}>
-    <Text style={{ fontFamily: F.bodyMed, fontSize: 16.8, lineHeight: 23.5, color: c.ink }}><Text style={{ fontFamily: F.bodySemi, color: c.accent }}>Trick  </Text>{t}</Text></View> : null;
+    <Text style={{ fontFamily: F.bodyMed, fontSize: 16.8, lineHeight: 23.5, color: c.ink }}><Text style={{ fontFamily: F.bodySemi, color: c.accent }}>Trick  </Text>{t}</Text>
+    {f ? <Text style={{ fontFamily: F.bodyMed, fontSize: 16.8, lineHeight: 23.5, color: c.ink, marginTop: 6 }}><Text style={{ fontFamily: F.bodySemi, color: c.accent }}>Fingers  </Text>{f}</Text> : null}</View> : null;
 }
 /* chords by number: a row per key round the circle, a column per chosen numeral */
 function NumTable({ table }: { table: any }) {
@@ -50,10 +51,13 @@ function Slots({ slots }: { slots: any[] }) {
       {slots.map((s, i) => s.turn ? <View key={i} style={{ width: '100%', height: 0 }} />
         : s.bar ? <T small key={i} style={{ marginRight: -2 }}>{s.bar}</T>
         : (
-          <View key={i} style={{ minWidth: 40, height: 40, paddingHorizontal: 6, borderWidth: s.cur ? 2.5 : 1.5, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
+          <View key={i} style={{ minWidth: s.fing ? 52 : 40, height: s.fing ? 54 : 40, paddingHorizontal: 6, borderWidth: s.cur ? 2.5 : 1.5, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
             borderColor: s.play ? c.accent : s.ok ? (s.miss ? c.warn : c.rh) : s.cur ? (s.miss ? c.warn : c.accent) : c.line, backgroundColor: s.play ? c.accent08 : s.ok ? (s.miss ? c.warn : c.rh) : 'transparent' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={{ fontFamily: F.monoMed, fontSize: 15.2, color: s.ok ? '#fff' : s.cur && s.miss ? c.warn : c.muted }}>{s.t}</Text>
             {s.small ? <Text style={{ fontFamily: F.monoMed, fontSize: 12, marginLeft: 4, opacity: .85, color: s.ok ? '#fff' : c.muted }}>{s.small}</Text> : null}
+            </View>
+            {s.fing ? <Text style={{ fontFamily: F.monoMed, fontSize: 15.2, color: s.ok ? '#fff' : c.accent }}>{s.fing}</Text> : null}
           </View>
         ))}
     </View>
@@ -101,7 +105,7 @@ export function Drill() {
             </View>
             <Badge>{o.prog}</Badge>
           </Row>
-          {read ? null : <Trick t={o.trick} />}
+          {read ? null : <Trick t={o.trick} f={o.fingers} />}
           {read ? (
             /* reading: the staff with the keys right under it (side by side on a short, wide screen), sized so both are on screen at once */
             <View onLayout={e => { const nw = Math.round(e.nativeEvent.layout.width); if (nw !== pw) setPw(nw); }} style={{ flexDirection: side ? 'row' : 'column', gap: side ? 16 : 10, alignItems: side ? 'center' : 'stretch' }}>
